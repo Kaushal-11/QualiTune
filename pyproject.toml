@@ -38,6 +38,6 @@ testpaths = ["tests"]
 addopts = "-q"
 
 [[tool.mypy.overrides]]
-module = ["sklearn.*", "joblib.*", "cleanlab.*", "bm25s.*", "gradio.*", "datasets.*", "sentence_transformers.*"]
+module = ["sklearn.*", "joblib.*", "cleanlab.*", "bm25s.*", "gradio.*", "torch.*", "datasets.*", "sentence_transformers.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
