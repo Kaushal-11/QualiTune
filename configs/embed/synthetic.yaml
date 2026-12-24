@@ -1,0 +1,3 @@
+defaults: [default]
+name: synthetic
+tiers: [cited, metadata, synthetic]

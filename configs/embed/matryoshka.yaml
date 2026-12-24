@@ -1,0 +1,3 @@
+defaults: [default]
+name: matryoshka
+matryoshka_dims: [384, 256, 128, 64]

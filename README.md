@@ -4,7 +4,7 @@ How much do LoRA adapters and fine-tuned embedding models help on real automotiv
 
 QualiTune works on public NHTSA owner complaints and safety recalls. It covers component classification, structured extraction, complaint-to-recall retrieval and early warning of emerging defects.
 
-**Status:** data pipeline and lexical baselines are done. Gold labelling, embedding fine-tuning and LoRA experiments are next.
+**Status:** the data pipeline, lexical baselines and 300 hand-labelled extraction examples are done. The embedding fine-tuning code is ready, and its GPU runs, the label noise check and the LoRA experiments are next.
 
 ## Setup
 
@@ -21,6 +21,12 @@ python -m qualitune.cli stage=baseline_ret  # BM25 and vehicle-metadata retrieva
 python -m qualitune.cli stage=baseline_cls  # TF-IDF + logistic regression
 python -m qualitune.cli stage=gold          # draw labelling batches (once)
 python -m qualitune.label.app extraction    # or: noise
+```
+
+Embedding fine-tuning needs a GPU and `pip install -e ".[embed]"`. Each file in `configs/embed/` changes one factor of the default run:
+
+```bash
+python -m qualitune.embed.train embed=default seed=13
 ```
 
 Each run writes a JSON file to `results/`, with the code version and data hash. GPU runs use the notebooks in `kaggle/`.

@@ -12,7 +12,7 @@ dependencies = ["polars>=1.10", "numpy", "hydra-core>=1.3", "pyyaml", "requests"
 [project.optional-dependencies]
 baselines = ["scikit-learn", "cleanlab", "bm25s"]
 label = ["gradio"]
-embed = ["sentence-transformers>=3"]
+embed = ["sentence-transformers[train]>=6"]
 dev = ["pytest", "pytest-xdist", "ruff", "mypy", "types-PyYAML", "types-requests"]
 
 [tool.setuptools.packages.find]
@@ -38,6 +38,6 @@ testpaths = ["tests"]
 addopts = "-q"
 
 [[tool.mypy.overrides]]
-module = ["sklearn.*", "joblib.*", "cleanlab.*", "bm25s.*", "gradio.*", "sentence_transformers.*"]
+module = ["sklearn.*", "joblib.*", "cleanlab.*", "bm25s.*", "gradio.*", "datasets.*", "sentence_transformers.*"]
 ignore_missing_imports = true
 follow_imports = "skip"

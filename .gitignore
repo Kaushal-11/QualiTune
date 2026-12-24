@@ -12,4 +12,4 @@ outputs/
 wandb/
 .env
 kaggle.json
-data/gold/*.parquet
+data/gold/

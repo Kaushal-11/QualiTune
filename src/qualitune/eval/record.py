@@ -5,6 +5,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import polars as pl
+
 
 def git_hash() -> str:
     def git(*args: str) -> str:
@@ -21,3 +23,10 @@ def save_run(name: str, metrics: dict[str, Any], config: dict[str, Any], results
     out.parent.mkdir(parents=True, exist_ok=True)
     run = {"name": name, "git": git_hash(), "data": data, "config": config, "metrics": metrics}
     out.write_text(json.dumps(run, indent=2) + "\n")
+
+
+def save_queries(name: str, scores: pl.DataFrame, results: Path) -> None:
+    """Per-query scores (complaint ids and numbers, no text) for paired tests."""
+    out = results / "runs" / f"{name}_queries.parquet"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    scores.write_parquet(out)

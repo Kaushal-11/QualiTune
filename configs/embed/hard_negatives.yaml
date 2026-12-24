@@ -1,0 +1,3 @@
+defaults: [default]
+name: hard_negatives
+hard_negatives: true

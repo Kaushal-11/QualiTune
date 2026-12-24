@@ -33,8 +33,10 @@ class VehicleIndex:
         return sorted(self.by_vehicle.get((make, model, year), set()))
 
 
-def evaluate(queries: pl.DataFrame, recalls: pl.DataFrame, k: int = 10) -> dict[str, Any]:
-    """`queries` needs text, make, model, model_year, received_date, campaign."""
+def evaluate(
+    queries: pl.DataFrame, recalls: pl.DataFrame, k: int = 10
+) -> tuple[dict[str, Any], pl.DataFrame]:
+    """Summary and per-query scores. `queries` has the columns of pairs.parquet."""
     ids = recalls["campaign"].to_list()
     relevant = [{c} for c in queries["campaign"]]
     index = VehicleIndex(recalls)
@@ -67,4 +69,8 @@ def evaluate(queries: pl.DataFrame, recalls: pl.DataFrame, k: int = 10) -> dict[
     }
     out["n_queries"] = queries.height
     out["n_documents"] = recalls.height
-    return out
+    frames = [
+        queries.select("odi_no", system=pl.lit(name)).with_columns(**scores)
+        for name, scores in per_query.items()
+    ]
+    return out, pl.concat(frames)

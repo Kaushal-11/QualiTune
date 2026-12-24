@@ -7,7 +7,7 @@ import polars as pl
 
 from qualitune.baselines import retrieval, tfidf
 from qualitune.data.pairs import eval_queries
-from qualitune.eval.record import save_run
+from qualitune.eval.record import save_queries, save_run
 
 
 def classification(processed: Path, results: Path, seed: int) -> dict[str, Any]:
@@ -21,8 +21,10 @@ def classification(processed: Path, results: Path, seed: int) -> dict[str, Any]:
 def recall_search(processed: Path, results: Path, seed: int) -> dict[str, Any]:
     recalls = pl.read_parquet(processed / "recalls.parquet")
     pairs = pl.read_parquet(processed / "pairs.parquet")
-    out = {}
+    out, frames = {}, []
     for tier in ("cited", "metadata"):
-        out[tier] = retrieval.evaluate(eval_queries(pairs, "val", tier, seed), recalls)
+        out[tier], scores = retrieval.evaluate(eval_queries(pairs, "val", tier, seed), recalls)
+        frames.append(scores.with_columns(tier=pl.lit(tier)))
+    save_queries("ret_lexical_val", pl.concat(frames), results)
     save_run("ret_lexical_val", out, {"model": "bm25/metadata", "split": "val"}, results)
     return out

@@ -1,0 +1,16 @@
+# python -m qualitune.embed.train embed=default seed=13
+defaults:
+  - embed: default
+  - _self_
+
+seed: 13
+data_dir: data/processed
+results_dir: results
+output_dir: outputs/models
+negatives: null        # parquet from qualitune.embed.mine, needed when embed.hard_negatives is on
+synthetic: null        # parquet with the columns of pairs.parquet, needed for the synthetic tier
+report_to: none        # none | wandb
+max_steps: -1          # set for smoke runs
+hydra:
+  run: {dir: "outputs/${now:%Y-%m-%d}/${now:%H-%M-%S}"}
+  job: {chdir: false}

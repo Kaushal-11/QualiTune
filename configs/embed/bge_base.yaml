@@ -1,0 +1,3 @@
+defaults: [default]
+name: bge_base
+model: BAAI/bge-base-en-v1.5

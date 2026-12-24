@@ -3,7 +3,6 @@
 import argparse
 import json
 import random
-import time
 from pathlib import Path
 from typing import Any
 
@@ -47,25 +46,24 @@ def build(task: str, round_no: int) -> gr.Blocks:
     def show() -> tuple[Any, ...]:
         item, n = pending(), len(load_done(out))
         if item is None:
-            return None, 0.0, f"### All {len(items)} done. You can close this window.", *blank
+            return None, f"### All {len(items)} done. You can close this window.", *blank
         head = f"**{n + 1} of {len(items)}** · {item['make']} {item['model']} {item['model_year']}"
         if task == "noise":
             head += "\n\n**Owner's labels:** " + ", ".join(item["labels"])
-        return item["odi_no"], time.time(), f"{head}\n\n{item['text']}", *blank
+        return item["odi_no"], f"{head}\n\n{item['text']}", *blank
 
-    def save(odi: str | None, started: float, *answers: Any) -> tuple[Any, ...]:
+    def save(odi: str | None, *answers: Any) -> tuple[Any, ...]:
         if odi is None:
             return show()
         if any(a is None or a == [] for a in answers[:required]):
             raise gr.Error("Answer every question first.")
-        row = {"odi_no": odi, "seconds": round(time.time() - started, 1)}
-        row |= dict(zip(names, answers, strict=True))
+        row = {"odi_no": odi} | dict(zip(names, answers, strict=True))
         with out.open("a", encoding="utf-8") as f:
             f.write(json.dumps(row) + "\n")
         return show()
 
     with gr.Blocks(title=f"QualiTune {task}") as app:
-        odi, started, card = gr.State(), gr.State(0.0), gr.Markdown()
+        odi, card = gr.State(), gr.Markdown()
         fields: list[Any]
         if task == "extraction":
             names = ["component", "failure_mode", "operating_condition", "safety_relevant", "note"]
@@ -86,8 +84,8 @@ def build(task: str, round_no: int) -> gr.Blocks:
             ]
             blank = [None, [], ""]
         required = 4 if task == "extraction" else 1
-        outputs = [odi, started, card, *fields]
-        gr.Button("Save and next", variant="primary").click(save, [odi, started, *fields], outputs)
+        outputs = [odi, card, *fields]
+        gr.Button("Save and next", variant="primary").click(save, [odi, *fields], outputs)
         app.load(show, None, outputs)
     return app
 

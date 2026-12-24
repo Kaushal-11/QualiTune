@@ -16,12 +16,13 @@ import polars as pl
 from qualitune.baselines.retrieval import VehicleIndex, document_text
 from qualitune.data.pairs import eval_queries
 from qualitune.eval import bootstrap, metrics
-from qualitune.eval.record import save_run
+from qualitune.eval.record import save_queries, save_run
 
 # Query prefixes from the model cards. Documents take no prefix.
+_BGE = "Represent this sentence for searching relevant passages: "
 QUERY_PROMPTS = {
-    "BAAI/bge-small-en-v1.5": "Represent this sentence for searching relevant passages: ",
-    "BAAI/bge-base-en-v1.5": "Represent this sentence for searching relevant passages: ",
+    "BAAI/bge-small-en-v1.5": _BGE,
+    "BAAI/bge-base-en-v1.5": _BGE,
     "BAAI/bge-m3": "",
     "Qwen/Qwen3-Embedding-0.6B": (
         "Instruct: Given a vehicle owner's complaint, retrieve the safety recall that describes "
@@ -29,6 +30,11 @@ QUERY_PROMPTS = {
     ),
 }
 Float = npt.NDArray[np.float32]
+
+
+def encode(model: Any, texts: list[str], prompt: str = "") -> Float:
+    vec = model.encode(texts, prompt=prompt or None, batch_size=64, normalize_embeddings=True)
+    return np.asarray(vec, dtype=np.float32)
 
 
 def rank(
@@ -45,16 +51,46 @@ def rank(
 
 def evaluate(
     queries: pl.DataFrame, recalls: pl.DataFrame, q_vec: Float, d_vec: Float
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], pl.DataFrame]:
+    """Summary with confidence intervals, and the per-query scores behind it."""
     ids = recalls["campaign"].to_list()
     relevant = [{c} for c in queries["campaign"]]
     index = VehicleIndex(recalls)
     allowed = [index.rows(*v) for v in queries.select("make", "model", "model_year").rows()]
     out: dict[str, Any] = {"n_queries": queries.height, "n_documents": recalls.height}
+    frames = []
     for name, rows in (("dense", None), ("dense_filtered", allowed)):
         ranked = [[ids[i] for i in r] for r in rank(q_vec, d_vec, rows)]
         scores = metrics.retrieval_scores(ranked, relevant)
         out[name] = {m: bootstrap.mean_ci(v, reps=1000) for m, v in scores.items()}
+        frames.append(queries.select("odi_no", system=pl.lit(name)).with_columns(**scores))
+    return out, pl.concat(frames)
+
+
+def score_model(
+    model: Any,
+    name: str,
+    prompt: str,
+    recalls: pl.DataFrame,
+    pairs: pl.DataFrame,
+    results: Path,
+    *,
+    config: dict[str, Any],
+    extra: dict[str, Any] | None = None,
+    split: str = "val",
+) -> dict[str, Any]:
+    """Evaluate on both pair tiers and save the summary and the per-query scores."""
+    start = time.time()
+    d_vec = encode(model, document_text(recalls))
+    out: dict[str, Any] = {**(extra or {}), "documents_seconds": round(time.time() - start, 1)}
+    frames = []
+    for tier in ("cited", "metadata"):
+        # The query sample is fixed: it must not change with the training seed.
+        q = eval_queries(pairs, split, tier, seed=13)
+        out[tier], scores = evaluate(q, recalls, encode(model, q["text"].to_list(), prompt), d_vec)
+        frames.append(scores.with_columns(tier=pl.lit(tier)))
+    save_queries(name, pl.concat(frames), results)
+    save_run(name, out, {**config, "dim": int(d_vec.shape[1])}, results)
     return out
 
 
@@ -66,28 +102,22 @@ def main() -> None:
     p.add_argument("--data", type=Path, required=True)
     p.add_argument("--out", type=Path, default=Path("results"))
     p.add_argument("--split", default="val")
-    p.add_argument("--seed", type=int, default=13)
     p.add_argument("--device", default=None)
     args = p.parse_args()
 
-    recalls = pl.read_parquet(args.data / "recalls.parquet")
-    pairs = pl.read_parquet(args.data / "pairs.parquet")
     model = SentenceTransformer(args.model, device=args.device)
     model.max_seq_length = min(model.max_seq_length or 512, 512)
-
-    def encode(texts: list[str], prompt: str = "") -> Float:
-        vec = model.encode(texts, prompt=prompt or None, batch_size=64, normalize_embeddings=True)
-        return np.asarray(vec, dtype=np.float32)
-
-    start = time.time()
-    d_vec = encode(document_text(recalls))
-    out: dict[str, Any] = {"documents_seconds": round(time.time() - start, 1)}
-    for tier in ("cited", "metadata"):
-        q = eval_queries(pairs, args.split, tier, args.seed)
-        prompt = QUERY_PROMPTS.get(args.model, "")
-        out[tier] = evaluate(q, recalls, encode(q["text"].to_list(), prompt), d_vec)
     name = f"ret_{args.model.split('/')[-1]}_{args.split}"
-    save_run(name, out, {"model": args.model, "split": args.split, "dim": d_vec.shape[1]}, args.out)
+    out = score_model(
+        model,
+        name,
+        QUERY_PROMPTS.get(args.model, ""),
+        pl.read_parquet(args.data / "recalls.parquet"),
+        pl.read_parquet(args.data / "pairs.parquet"),
+        args.out,
+        config={"model": args.model, "split": args.split},
+        split=args.split,
+    )
     print(name, out)
 
 

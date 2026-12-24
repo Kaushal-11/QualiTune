@@ -1,0 +1,4 @@
+defaults: [default]
+name: cached_mnrl
+loss: cached_mnrl
+batch_size: 256

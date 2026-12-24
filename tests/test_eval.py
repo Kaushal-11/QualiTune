@@ -112,7 +112,8 @@ def test_retrieval_baselines_rank_as_expected() -> None:
             "campaign": ["R3", "R2"],
         }
     )
-    out = retrieval.evaluate(q, _recalls(), k=2)
+    out, scores = retrieval.evaluate(q.with_columns(odi_no=pl.Series(["1", "2"])), _recalls(), k=2)
+    assert scores.height == 6
     assert out["bm25"]["mrr@10"][0] == 1.0
     assert out["metadata_only"]["mrr@10"][0] == 0.5  # the unknown model finds nothing
 

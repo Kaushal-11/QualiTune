@@ -1,0 +1,3 @@
+defaults: [default]
+name: no_cap
+per_campaign: 100000
