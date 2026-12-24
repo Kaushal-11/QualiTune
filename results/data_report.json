@@ -1,0 +1,77 @@
+{
+  "funnel": {
+    "raw rows": 1137909,
+    "vehicle rows": 1124218,
+    "unique complaints": 801043,
+    "dated 2015 or later": 801043,
+    "selected makes": 678966,
+    "has a component": 678965,
+    "enough words": 664528,
+    "not a duplicate": 645439,
+    "reports a failure": 629615,
+    "sampled corpus": 200000
+  },
+  "splits": {
+    "train": 116112,
+    "test": 51484,
+    "heldout_make": 17471,
+    "val": 14933
+  },
+  "post_llm_release": 33223,
+  "recall_campaigns": 13864,
+  "recall_splits": {
+    "train": 10310,
+    "test": 2660,
+    "val": 894
+  },
+  "complaints_citing_known_campaign": 47704,
+  "pairs": [
+    [
+      "cited",
+      "heldout_make",
+      2314
+    ],
+    [
+      "cited",
+      "test",
+      8175
+    ],
+    [
+      "cited",
+      "train",
+      23104
+    ],
+    [
+      "cited",
+      "val",
+      760
+    ],
+    [
+      "metadata",
+      "heldout_make",
+      889
+    ],
+    [
+      "metadata",
+      "test",
+      11890
+    ],
+    [
+      "metadata",
+      "train",
+      20258
+    ],
+    [
+      "metadata",
+      "val",
+      2215
+    ]
+  ],
+  "sample_without_label": 14859,
+  "complaints_masked": 87098,
+  "sha256": {
+    "complaints": "ecbe9daaa8a113a0557dd8e4dccc82cc3af78adf282f0c0060f7c34fde1da1fd",
+    "recalls": "ccdef139887d1d2db7d14df0674e0d86bff64cc3cd89c1b74675dbc4eba62e0a",
+    "pairs": "0be631ec093750298fa599522bb131424f5ef440835b5288036691673df0b89c"
+  }
+}

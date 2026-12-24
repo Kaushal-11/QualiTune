@@ -1,0 +1,23 @@
+base_url: https://static.nhtsa.gov/odi/ffdd
+raw_dir: data/raw
+interim_dir: data/interim
+processed_dir: data/processed
+results_dir: results
+gold_dir: data/gold
+files:
+  complaints:
+    - cmpl/COMPLAINTS_RECEIVED_2015-2019.zip
+    - cmpl/COMPLAINTS_RECEIVED_2020-2024.zip
+    - cmpl/COMPLAINTS_RECEIVED_2025-2026.zip
+  recalls: rcl/FLAT_RCL_POST_2010.zip
+  investigations: inv/FLAT_INV.zip
+
+min_words: 8                 # shorter complaints carry no usable signal
+top_makes: 15
+heldout_makes: [BMW, MINI]
+near_dup_threshold: 0.8
+train_end: 2022
+val_year: 2023
+llm_release: "2025-04-29"    # Qwen3 release
+target_size: 200000
+seed: 13

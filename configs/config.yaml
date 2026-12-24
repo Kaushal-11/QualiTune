@@ -1,0 +1,8 @@
+defaults:
+  - data: default
+  - _self_
+
+stage: data        # download | data | baseline_cls | baseline_ret | gold
+hydra:
+  run: {dir: "outputs/${now:%Y-%m-%d}/${now:%H-%M-%S}"}
+  job: {chdir: false}

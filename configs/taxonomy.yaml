@@ -1,0 +1,52 @@
+# Top-level NHTSA component (text before the first ":") -> class.
+# Codes not listed (UNKNOWN OR OTHER, EQUIPMENT, FIRERELATED, child seats...) carry no label.
+components:
+  air_bags: [AIR BAGS]
+  back_over_prevention: [BACK OVER PREVENTION]
+  brakes: [SERVICE BRAKES, "SERVICE BRAKES, HYDRAULIC", "SERVICE BRAKES, AIR", "SERVICE BRAKES, ELECTRIC", PARKING BRAKE]
+  collision_avoidance: [FORWARD COLLISION AVOIDANCE]
+  electrical: [ELECTRICAL SYSTEM]
+  engine: [ENGINE, ENGINE AND ENGINE COOLING]
+  exterior_lighting: [EXTERIOR LIGHTING]
+  fuel_propulsion: [FUEL/PROPULSION SYSTEM, "FUEL SYSTEM, GASOLINE", "FUEL SYSTEM, DIESEL", "FUEL SYSTEM, OTHER", HYBRID PROPULSION SYSTEM]
+  lane_departure: [LANE DEPARTURE]
+  latches_locks: [LATCHES/LOCKS/LINKAGES]
+  power_train: [POWER TRAIN]
+  seat_belts: [SEAT BELTS]
+  seats: [SEATS]
+  speed_control: [VEHICLE SPEED CONTROL]
+  stability_traction: [ELECTRONIC STABILITY CONTROL (ESC), TRACTION CONTROL SYSTEM]
+  steering: [STEERING]
+  structure: [STRUCTURE]
+  suspension: [SUSPENSION]
+  tires: [TIRES]
+  visibility: [VISIBILITY, VISIBILITY/WIPER]
+  wheels: [WHEELS]
+
+# Closed answer sets for the extraction task, so that exact match is meaningful.
+failure_mode:
+  - loss_of_function        # stops working or will not start/engage
+  - intermittent            # comes and goes
+  - unintended_activation   # acts without being asked: phantom braking, surge
+  - failed_to_activate      # did not act when it should: air bag, AEB, warning
+  - noise_vibration
+  - leak
+  - fracture_detachment     # breaks, cracks, separates, falls off
+  - corrosion_wear
+  - overheating_fire
+  - degraded_performance    # works, but slowly, roughly or weakly
+  - warning_or_display      # only a warning light, message or display fault
+  - other
+  - not_stated
+operating_condition:
+  - starting
+  - parked
+  - idling_or_stopped
+  - low_speed
+  - highway
+  - accelerating
+  - braking
+  - turning
+  - reversing
+  - other
+  - not_stated
