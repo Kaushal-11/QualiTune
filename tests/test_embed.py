@@ -1,3 +1,5 @@
+import subprocess
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -7,7 +9,7 @@ import pytest
 from hydra import compose, initialize_config_dir
 
 from qualitune.cli import CONFIG_DIR
-from qualitune.embed import compress, mine, train
+from qualitune.embed import compress, dense_eval, mine, train
 from qualitune.eval import compare, record
 
 PARTS = ["brake", "engine", "airbag", "seat", "mirror", "wiper", "clutch", "horn"]
@@ -160,3 +162,79 @@ def test_training_learns_on_cpu(tmp_path: Path, extra: list[str]) -> None:
     saved = pl.read_parquet(tmp_path / "runs" / f"{name}_queries.parquet")
     assert set(saved["system"]) == {"dense", "dense_filtered"} and "text" not in saved.columns
     assert (tmp_path / name / "model").is_dir() and record.git_hash()
+
+
+def test_embedding_code_does_not_load_jax(tmp_path: Path) -> None:
+    """JAX reserves 75% of the GPU, and bm25s loads it when it is installed."""
+    (tmp_path / "jax").mkdir()
+    (tmp_path / "jax" / "__init__.py").write_text("")
+    code = (
+        f"import sys; sys.path.insert(0, {str(tmp_path)!r})\n"
+        "import sentence_transformers\n"
+        "from qualitune.embed import compress, dense_eval, mine, train\n"
+        "assert not {'jax', 'bm25s'} & set(sys.modules)\n"
+        "import bm25s\n"
+        "assert 'jax' in sys.modules  # the reason for this test"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)
+
+
+def test_encode_halves_batch_when_out_of_memory() -> None:
+    import torch
+
+    tried = []
+
+    class Model:
+        def encode(self, texts: list[str], batch_size: int, **_: object) -> np.ndarray:
+            tried.append(batch_size)
+            if batch_size > 16:
+                raise torch.OutOfMemoryError
+            return np.ones((len(texts), 2))
+
+    assert dense_eval.encode(Model(), ["a", "b"]).shape == (2, 2)
+    assert tried == [64, 32, 16]
+
+
+def test_command_line_steps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from transformers import BertConfig, BertForSequenceClassification, BertTokenizerFast
+
+    pairs, recalls = _tables()
+    # One shared component, and texts that differ enough not to be skipped as near-copies.
+    recalls = recalls.with_columns(
+        labels=pl.lit(["brakes"], dtype=pl.List(pl.String)),
+        defect=pl.col("campaign").str.split("-").list.last().repeat_by(8).list.join(" "),
+        consequence=pl.lit(""),
+    )
+    pairs.write_parquet(tmp_path / "pairs.parquet")
+    recalls.write_parquet(tmp_path / "recalls.parquet")
+    (tmp_path / "data_report.json").write_text('{"sha256": {}}')
+    tiny, scorer, negatives = (tmp_path / n for n in ("tiny", "scorer", "negatives.parquet"))
+    _tiny_model(tiny, pairs["text"].to_list() + recalls["defect"].to_list())
+    tokenizer = BertTokenizerFast.from_pretrained(tmp_path / "bert")
+    tokenizer.save_pretrained(scorer)
+    BertForSequenceClassification(
+        BertConfig(
+            vocab_size=len(tokenizer),
+            hidden_size=32,
+            num_hidden_layers=1,
+            num_attention_heads=2,
+            intermediate_size=64,
+            num_labels=1,
+        )
+    ).save_pretrained(scorer)
+
+    def call(module: object, *args: object) -> None:
+        monkeypatch.setattr(sys, "argv", ["x", *map(str, args)])
+        module.main()  # type: ignore[attr-defined]
+
+    data = ("--data", tmp_path)
+    call(dense_eval, "--model", tiny.as_posix(), *data, "--out", tmp_path, "--device", "cpu")
+    call(mine, "--model", tiny, "--reranker", scorer, "--margin", -1, *data, "--out", negatives)
+    call(compress, "--model", tiny, "--prompt-from", "none", "--name", "t", *data,
+         "--out", tmp_path, "--dims", 32, 16)  # fmt: skip
+    mined = pl.read_parquet(negatives)
+    assert mined.height == pairs.filter(pl.col("split") == "train").height
+    assert (mined["campaign"] != mined["negative_campaign"]).all()
+    assert {p.name for p in (tmp_path / "runs").glob("*.json")} == {
+        "ret_tiny_val.json", "compress_t.json"
+    }  # fmt: skip

@@ -5,6 +5,7 @@ python -m qualitune.embed.dense_eval --model BAAI/bge-small-en-v1.5 --data /kagg
 """
 
 import argparse
+import gc
 import time
 from pathlib import Path
 from typing import Any
@@ -32,9 +33,32 @@ QUERY_PROMPTS = {
 Float = npt.NDArray[np.float32]
 
 
-def encode(model: Any, texts: list[str], prompt: str = "") -> Float:
-    vec = model.encode(texts, prompt=prompt or None, batch_size=64, normalize_embeddings=True)
-    return np.asarray(vec, dtype=np.float32)
+def free_memory() -> None:
+    """Return unused GPU memory. Delete the model first."""
+    import torch
+
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
+def encode(model: Any, texts: list[str], prompt: str = "", batch_size: int = 64) -> Float:
+    """Unit-length vectors. Halves the batch when the GPU runs out of memory."""
+    import torch
+
+    while True:
+        try:
+            vec = model.encode(
+                texts, prompt=prompt or None, batch_size=batch_size, normalize_embeddings=True
+            )
+            return np.asarray(vec, dtype=np.float32)
+        except torch.OutOfMemoryError:
+            if batch_size == 1:
+                raise
+        # Outside the except block, where the traceback no longer holds the failed tensors.
+        batch_size //= 2
+        free_memory()
+        print(f"out of GPU memory, retrying with batch size {batch_size}", flush=True)
 
 
 def rank(

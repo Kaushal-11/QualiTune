@@ -10,7 +10,7 @@ import numpy as np
 import polars as pl
 
 from qualitune.baselines.retrieval import document_text
-from qualitune.embed.dense_eval import QUERY_PROMPTS, Float, encode
+from qualitune.embed.dense_eval import QUERY_PROMPTS, Float, encode, free_memory
 
 
 def candidates(
@@ -84,6 +84,8 @@ def main() -> None:
     model = SentenceTransformer(args.model)
     q_vec = encode(model, pairs["text"].to_list(), QUERY_PROMPTS.get(args.model, ""))
     found = candidates(pairs, recalls, q_vec, encode(model, texts))
+    del model
+    free_memory()
 
     doc = dict(zip(recalls["campaign"], texts, strict=True))
     query = dict(zip(pairs["odi_no"], pairs["text"], strict=True))

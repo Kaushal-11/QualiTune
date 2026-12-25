@@ -3,7 +3,6 @@
 from collections import defaultdict
 from typing import Any
 
-import bm25s
 import numpy as np
 import numpy.typing as npt
 import polars as pl
@@ -37,6 +36,10 @@ def evaluate(
     queries: pl.DataFrame, recalls: pl.DataFrame, k: int = 10
 ) -> tuple[dict[str, Any], pl.DataFrame]:
     """Summary and per-query scores. `queries` has the columns of pairs.parquet."""
+    # Imported here because bm25s loads JAX when it is installed, as on Kaggle, and JAX then
+    # reserves 75% of the GPU. The embedding code imports this module and needs that memory.
+    import bm25s
+
     ids = recalls["campaign"].to_list()
     relevant = [{c} for c in queries["campaign"]]
     index = VehicleIndex(recalls)
