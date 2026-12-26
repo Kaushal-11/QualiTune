@@ -59,21 +59,27 @@ def tiny(tmp_path_factory: pytest.TempPathFactory) -> Path:
         chat_template="user {{ messages[0]['content'] }} assistant ",
     )  # fmt: skip
     tokenizer.save_pretrained(path)
-    model = Qwen3ForCausalLM(
-        Qwen3Config(
-            vocab_size=len(vocab), hidden_size=32, intermediate_size=64, num_hidden_layers=2,
-            num_attention_heads=2, num_key_value_heads=1, head_dim=16, tie_word_embeddings=True,
-        )
-    )  # fmt: skip
-    # The default scale is so small that a frozen output layer could never give a confident score.
-    torch.nn.init.normal_(model.lm_head.weight, std=0.5)
-    # LoRA adapts a model that can already read, so train all weights first, on other labels.
-    torch.manual_seed(0)
+    # LoRA adapts a model that can already read. So train all weights on other labels first, and
+    # start again when the random start was a poor one.
     texts = _complaints().filter(pl.col("split") == "train")
     rows = prompt.encode(tokenizer, texts["text"].to_list(), 384)
     shifted = np.roll(classification.indicator(texts["labels"].to_list()), 3, axis=1)
     cfg = _config(path, path, "lora.epochs=20", "lora.learning_rate=3e-3")
-    train.fit(model, rows, shifted, prompt.code_ids(tokenizer), 0, cfg)
+    for seed in range(2, 12):
+        torch.manual_seed(seed)
+        model = Qwen3ForCausalLM(
+            Qwen3Config(
+                vocab_size=len(vocab), hidden_size=32, intermediate_size=64, num_hidden_layers=2,
+                num_attention_heads=2, num_key_value_heads=1, head_dim=16, tie_word_embeddings=True,
+            )
+        )  # fmt: skip
+        # At the default scale a frozen output layer could never give a confident score.
+        torch.nn.init.normal_(model.lm_head.weight, std=0.5)
+        out = train.fit(model, rows, shifted, prompt.code_ids(tokenizer), 0, cfg)
+        if out["loss_every_20_steps"][-1] < 0.01:
+            break
+    else:
+        pytest.fail("no tiny model learned to read")
     model.save_pretrained(path)
     return path
 
@@ -118,7 +124,7 @@ def test_padding_does_not_change_scores(tiny: Path, tmp_path: Path) -> None:
     assert (both.sum(1) < 1).all()
 
 
-@pytest.mark.parametrize("extra", [[], ["lora.dora=true"], ["lora.gradient_checkpointing=true"]])
+@pytest.mark.parametrize("extra", [[], ["lora.dora=true"], ["lora.gradient_checkpointing=false"]])
 def test_adapter_learns_and_reloads(tiny: Path, tmp_path: Path, extra: list[str]) -> None:
     from peft import PeftModel
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -179,3 +185,44 @@ def test_prediction_halves_the_batch_when_out_of_memory(monkeypatch: pytest.Monk
     got = train.predict(torch.nn.Identity(), rows, [0, 1], 0, trained=True, batch_size=8)
     assert tried == [4, 4, 2, 2]
     assert np.argsort(got[:, 0]).tolist() == [1, 2, 0, 3]
+
+
+def test_training_recovers_when_out_of_memory(
+    tiny: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import torch
+
+    df = train.draw(_complaints(), "train", 48)
+    truth = classification.indicator(df["labels"].to_list())
+    real, tried = train.code_logits, []
+
+    def adapter(limit: int) -> tuple[torch.Tensor, int]:
+        class Backward(torch.autograd.Function):
+            """Runs out of memory in the backward pass, after some gradients were added."""
+
+            @staticmethod
+            def forward(ctx: object, x: torch.Tensor) -> torch.Tensor:
+                return x.clone()
+
+            @staticmethod
+            def backward(ctx: object, grad: torch.Tensor) -> torch.Tensor:
+                tried.append(len(grad))
+                if len(grad) > limit:
+                    raise torch.OutOfMemoryError
+                return grad
+
+        monkeypatch.setattr(train, "code_logits", lambda *a: Backward.apply(real(*a)))
+        torch.manual_seed(13)
+        extra = ("lora.dropout=0", "lora.micro_batch=8", "max_steps=3")
+        cfg = _config(tiny, tmp_path, *extra)
+        model, tokenizer = train.load(cfg)
+        rows = prompt.encode(tokenizer, df["text"].to_list(), 384)
+        out = train.fit(model, rows, truth, prompt.code_ids(tokenizer), 0, cfg)
+        params = [p.detach().flatten() for p in model.parameters() if p.requires_grad]
+        return torch.cat(params), out["micro_batch"]
+
+    plenty, micro = adapter(limit=99)
+    assert micro == 8
+    tight, micro = adapter(limit=3)
+    assert micro == 2 and tried[6:9] == [8, 4, 2]
+    assert torch.allclose(plenty, tight, atol=1e-4)

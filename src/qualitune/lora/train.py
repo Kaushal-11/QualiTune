@@ -146,8 +146,7 @@ def fit(
     e = cfg.lora
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=e.learning_rate, weight_decay=0.0)
-    step_rows = e.batch_size * e.grad_accum
-    total = math.ceil(e.epochs * len(rows) / step_rows)
+    total = math.ceil(e.epochs * len(rows) / e.batch_size)
     if cfg.max_steps > 0:
         total = min(total, cfg.max_steps)
     warmup = max(1, round(e.warmup * total))
@@ -168,21 +167,40 @@ def fit(
         while True:
             yield from batches(lengths, e.batch_size, rng)
 
-    source, curve, seen, tokens, skipped = forever(), [], 0, 0, 0
-    model.train()
-    start = time.time()
-    for step in range(total):
-        step_loss = 0.0
-        for _ in range(e.grad_accum):
-            part = next(source)
+    def accumulate(batch: list[int], micro: int) -> float:
+        """Add up the gradient of one batch in pieces. The piece size does not change the result."""
+        out = 0.0
+        for at in range(0, len(batch), micro):
+            part = batch[at : at + micro]
             s = code_logits(model, [rows[i] for i in part], codes, pad)
             loss = torch.nn.functional.binary_cross_entropy_with_logits(
                 s[:, :-1] - s[:, -1:], target[part]
-            )
-            scaler.scale(loss / e.grad_accum).backward()
-            step_loss += loss.item() / e.grad_accum
-            seen += len(part)
-            tokens += sum(lengths[i] for i in part)
+            ) * (len(part) / len(batch))
+            scaler.scale(loss).backward()
+            out += loss.item()
+        return out
+
+    source, micro = forever(), int(e.micro_batch)
+    curve: list[float] = []
+    seen = tokens = skipped = 0
+    model.train()
+    start = time.time()
+    for step in range(total):
+        batch = next(source)
+        while True:
+            try:
+                step_loss = accumulate(batch, micro)
+                break
+            except torch.OutOfMemoryError:
+                if micro == 1:
+                    raise
+            # Start this batch again: a failed backward pass may have left part of a gradient.
+            optimizer.zero_grad(set_to_none=True)
+            micro //= 2
+            free_memory()
+            print(f"out of GPU memory, retrying with {micro} complaints at a time", flush=True)
+        seen += len(batch)
+        tokens += sum(lengths[i] for i in batch)
         if not math.isfinite(step_loss):
             raise FloatingPointError(f"loss is {step_loss} at step {step}")
         scaler.unscale_(optimizer)
@@ -202,6 +220,7 @@ def fit(
     return {
         "steps": total,
         "skipped_steps": int(skipped),
+        "micro_batch": micro,
         "train_seconds": round(seconds, 1),
         "train_samples_per_second": round(seen / seconds, 2),
         "train_tokens_per_second": round(tokens / seconds),

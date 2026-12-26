@@ -2,4 +2,3 @@ defaults: [default]
 name: qwen_4b_qlora
 model: Qwen/Qwen3-4B
 quantize: true
-gradient_checkpointing: true
