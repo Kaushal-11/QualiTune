@@ -8,7 +8,7 @@ QualiTune works on public NHTSA owner complaints and safety recalls. It covers c
 
 **Task:** given a driver's complaint, find the safety recall that covers the defect, out of 13,864 recalls.
 
-A fine-tuned 33M-parameter embedding model, combined with the age of each recall, ranks the right recall much better than a lookup by vehicle and date: nDCG@10 rises from 0.65 to 0.79 on 1,000 complaints from 2023.
+A fine-tuned 33M-parameter embedding model, combined with the age of each recall and a more forgiving vehicle match, ranks the right recall much better than a lookup by vehicle and date: nDCG@10 rises from 0.65 to 0.82 on 1,000 complaints from 2023. With the same vehicle match, the lookup alone reaches 0.67.
 
 nDCG@10 is 1.0 when the right recall is always ranked first. All scores are on 2023 validation data. **The test set (2024 onwards) has not been scored yet.**
 
@@ -27,22 +27,26 @@ Changing the loss, the training data, the base model or the negatives gave no cl
 
 ### When the vehicle is known
 
-Only recalls for the complaint's make, model and year that were already issued are ranked.
+Only recalls already issued when the complaint arrived are ranked. An exact match on make, model and year misses many of them, because owners and recalls name cars differently: complaints say `PACIFICA PLUG-IN HYBRID` where the recall says `PACIFICA`. The wider match adds similar model names and the years before and after, with a penalty.
 
-| Method | Recall also from 2023 (524) | Recall of any age (1,000) |
-|---|---|---|
-| Lookup: most recent recall first | 0.777 | 0.646 |
-| Fine-tuned model alone | 0.637-0.640 | 0.729-0.735 |
-| Untuned model + recall age | 0.789 | 0.762 |
-| **Fine-tuned model + recall age** | **0.799-0.800** | **0.788-0.791** |
+nDCG@10, by the age of the recall that the complaint cites:
 
-The combined method beats the lookup in both columns for all three seeds (paired bootstrap, p < 0.001). The weight on recall age was chosen on 2020-2022 complaints.
+| Method | Vehicle match | Recall also from 2023 (524) | Recall of any age (1,000) |
+|---|---|---|---|
+| Lookup: most recent recall first | exact | 0.777 | 0.646 |
+| Lookup: most recent recall first | wider | 0.879 | 0.673 |
+| Fine-tuned model alone | exact | 0.637-0.640 | 0.729-0.735 |
+| Fine-tuned model + recall age | exact | 0.799-0.800 | 0.788-0.791 |
+| Untuned model + recall age | wider | 0.894 | 0.796 |
+| **Fine-tuned model + recall age** | **wider** | **0.903-0.905** | **0.823-0.826** |
+
+The wider match brings the right recall into the top 10 for 96.8% of complaints instead of 85.5% (first column), and for 94% instead of 89% (second column). With the same vehicle match, the fine-tuned model + recall age beats the lookup in both columns for all three seeds (paired bootstrap, p < 0.001). The weight on recall age and the penalties were chosen on 2020-2022 complaints.
 
 ### What to keep in mind
 
 - **The first column favours the lookup.** Complaint and recall come from the same year, so the right recall is always recent.
-- **The second column favours the tuned model.** 776 of its 1,000 complaints cite a recall from the training period. On the 224 that cite a 2023 recall, tuning adds almost nothing over the untuned model + recall age (0.828 against 0.824).
-- **Some recalls are out of reach.** For about 14% of the 524 complaints, the right recall never reaches the top 10 when the search is limited to the vehicle.
+- **The second column favours the tuned model.** 776 of its 1,000 complaints cite a recall from the training period. On the 224 that cite a 2023 recall, with the exact match, tuning adds almost nothing over the untuned model + recall age (0.828 against 0.824).
+- **Most of the gain in the first column comes from the wider match, not the model.** Three recalls of hybrid cars make up 68% of it, so other years may gain less.
 - **The complaints cite their recall by number.** The number is masked, but these owners may write differently from those who do not know about a recall.
 
 ### Component classification
