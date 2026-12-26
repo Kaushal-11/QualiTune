@@ -32,6 +32,23 @@ def _one_campaign(pairs: pl.DataFrame) -> pl.DataFrame:
     )
 
 
+def cited_pairs(complaints: pl.DataFrame, recalls: pl.DataFrame) -> pl.DataFrame:
+    """Complaints that quote exactly one known campaign, whatever its split."""
+    makes = (
+        recalls.select("campaign", pl.col("split").alias("recall_split"), "vehicles")
+        .explode("vehicles")
+        .unnest("vehicles")
+        .select("campaign", "make", "recall_split")
+        .unique()
+    )
+    return _one_campaign(
+        complaints.select("odi_no", "make", "split", pl.col("cited_campaigns").alias("campaign"))
+        .explode("campaign")
+        .drop_nulls("campaign")
+        .filter(pl.col("campaign").is_in(recalls["campaign"].to_list()))
+    ).join(makes, on=["campaign", "make"], how="inner")
+
+
 def build_pairs(complaints: pl.DataFrame, recalls: pl.DataFrame) -> pl.DataFrame:
     """Columns: odi_no, campaign, split, tier. Both inputs need `labels`."""
     vehicles = (
@@ -47,13 +64,7 @@ def build_pairs(complaints: pl.DataFrame, recalls: pl.DataFrame) -> pl.DataFrame
     )
     keep = ["odi_no", "campaign", "split", "recall_split"]
 
-    makes = vehicles.select("campaign", "make", "recall_split").unique()
-    cited = _one_campaign(
-        complaints.select("odi_no", "make", "split", pl.col("cited_campaigns").alias("campaign"))
-        .explode("campaign")
-        .drop_nulls("campaign")
-        .filter(pl.col("campaign").is_in(recalls["campaign"].to_list()))
-    ).join(makes, on=["campaign", "make"], how="inner")
+    cited = cited_pairs(complaints, recalls)
 
     lag = (pl.col("report_date") - pl.col("received_date")).dt.total_days()
     metadata = _one_campaign(
