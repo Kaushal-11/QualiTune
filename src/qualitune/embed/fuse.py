@@ -9,8 +9,11 @@ better than they are.
 """
 
 import argparse
+import re
+from collections import defaultdict
+from itertools import product
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import numpy as np
 import numpy.typing as npt
@@ -25,42 +28,104 @@ from qualitune.eval.record import save_queries, save_run
 BASE = "BAAI/bge-small-en-v1.5"
 WEIGHTS = [0.0, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0, 10.0, float("inf")]
 SPREAD_QUERIES = 300
-Ages = npt.NDArray[np.float64]
-Candidates = list[tuple[npt.NDArray[np.int64], Ages]]
+PENALTIES = [0.0, 0.5, 1.0, 2.0, 4.0, 1000.0, float("inf")]
+EXACT, NAME, YEAR = 0, 1, 2
+EXACT_ONLY = (float("inf"), float("inf"))
 
 
-def past_candidates(queries: pl.DataFrame, recalls: pl.DataFrame) -> Candidates:
-    """Per query, the vehicle's recalls issued by the complaint date, and their age in days."""
-    index = VehicleIndex(recalls)
+class Candidates(NamedTuple):
+    """Recalls for one query: row, age in days, and how the vehicle matched."""
+
+    rows: npt.NDArray[np.int64]
+    age: npt.NDArray[np.float64]
+    match: npt.NDArray[np.int64]
+
+
+def same_name(a: str, b: str) -> bool:
+    """Equal without punctuation, or one name extends the other: FOCUS and FOCUS ELECTRIC."""
+    if re.sub(r"\W", "", a) == re.sub(r"\W", "", b):
+        return True
+    x, y = a.split(), b.split()
+    n = min(len(x), len(y))
+    return n > 0 and x[:n] == y[:n]
+
+
+class WideIndex:
+    """Recall rows for a vehicle, then for similar model names, then for the years next to it."""
+
+    def __init__(self, recalls: pl.DataFrame) -> None:
+        self.index = VehicleIndex(recalls)
+        self.models: dict[str, set[str]] = defaultdict(set)
+        for make, model, _ in self.index.by_vehicle:
+            if make and model:
+                self.models[make].add(model)
+        self.similar: dict[tuple[str, str], list[str]] = {}
+
+    def rows(self, make: str, model: str, year: int | None) -> dict[int, int]:
+        """Row to kind of match. The closest kind wins."""
+        if (make, model) not in self.similar:
+            self.similar[make, model] = [
+                m for m in sorted(self.models[make]) if m != model and same_name(m, model or "")
+            ]
+        out = dict.fromkeys(self.index.rows(make, model, year), EXACT)
+        for m in self.similar[make, model]:
+            for row in self.index.rows(make, m, year):
+                out.setdefault(row, NAME)
+        if year is not None:
+            for y in (year - 1, year + 1):
+                for row in self.index.rows(make, model, y):
+                    out.setdefault(row, YEAR)
+        return dict(sorted(out.items()))
+
+
+def past_candidates(queries: pl.DataFrame, recalls: pl.DataFrame) -> list[Candidates]:
+    """Per query, the matching recalls issued by the complaint date."""
+    index = WideIndex(recalls)
     issued = recalls["report_date"].to_physical().to_numpy()
     asked = queries["received_date"].to_physical().to_numpy()
     out = []
     for q, vehicle in enumerate(queries.select("make", "model", "model_year").rows()):
-        rows = np.array(index.rows(*vehicle), dtype=np.int64)
+        matched = index.rows(*vehicle)
+        rows = np.array(list(matched), dtype=np.int64)
+        kind = np.array(list(matched.values()), dtype=np.int64)
         age = asked[q] - issued[rows].astype(np.float64)
-        out.append((rows[age >= 0], age[age >= 0]))
+        past = age >= 0
+        out.append(Candidates(rows[past], age[past], kind[past]))
     return out
 
 
-def similarities(found: Candidates, q_vec: Float, d_vec: Float) -> list[Float]:
-    return [d_vec[rows] @ q_vec[q] for q, (rows, _) in enumerate(found)]
+def similarities(found: list[Candidates], q_vec: Float, d_vec: Float) -> list[Float]:
+    return [d_vec[c.rows] @ q_vec[q] for q, c in enumerate(found)]
 
 
-def spread(sims: list[Float]) -> float:
-    """Typical spread of similarity within a query. Uses no labels.
+def spread(found: list[Candidates], sims: list[Float]) -> float:
+    """Typical spread of similarity among a query's exact matches. Uses no labels.
 
     Dividing by it puts models on one scale, so a weight chosen for one can be used for another.
     """
-    return float(np.sqrt(np.mean([np.var(s) for s in sims if len(s) > 1])))
+    exact = [s[c.match == EXACT] for c, s in zip(found, sims, strict=True)]
+    return float(np.sqrt(np.mean([np.var(s) for s in exact if len(s) > 1])))
 
 
-def fuse(found: Candidates, sims: list[Float], scale: float, weight: float) -> list[list[int]]:
-    """Top 10 rows by similarity minus weight * log age. An infinite weight ranks by age alone."""
+def fuse(
+    found: list[Candidates],
+    sims: list[Float],
+    scale: float,
+    weight: float,
+    penalties: tuple[float, float] = EXACT_ONLY,
+) -> list[list[int]]:
+    """Top 10 rows by similarity minus weight * log age. An infinite weight ranks by age alone.
+
+    `penalties` are taken off for a similar name and for a neighbouring year. Infinite: left out.
+    """
     out = []
-    for (rows, age), sim in zip(found, sims, strict=True):
-        months = np.log1p(age / 30)
+    cost = np.array([0.0, *penalties])
+    for c, sim in zip(found, sims, strict=True):
+        months = np.log1p(c.age / 30)
         score = -months if np.isinf(weight) else sim / scale - weight * months
-        out.append(rows[np.argsort(-score, kind="stable")[:10]].tolist())
+        score = score - cost[c.match]
+        order = np.argsort(-score, kind="stable")
+        out.append(c.rows[order[np.isfinite(score[order])]][:10].tolist())
     return out
 
 
@@ -110,7 +175,7 @@ def main() -> None:
     ids, texts = recalls["campaign"].to_list(), document_text(recalls)
     queries = {(s, part): q for s, parts in settings.items() for part, q in parts.items()}
     found = {key: past_candidates(q, recalls) for key, q in queries.items()}
-    used = np.unique(np.concatenate([rows for f in found.values() for rows, _ in f]))
+    used = np.unique(np.concatenate([c.rows for f in found.values() for c in f]))
 
     def score(key: tuple[str, str], ranked: list[list[int]]) -> dict[str, Any]:
         relevant = [{c} for c in queries[key]["campaign"]]
@@ -134,10 +199,11 @@ def main() -> None:
 
     sims = {"base": embed(BASE, 10**6)}
     weights = {}
+    penalties: dict[tuple[str, str], tuple[float, float]] = {}
     out: dict[str, Any] = {}
     for s in settings:
         key = (s, "tune")
-        scale = spread(sims["base"][key][:SPREAD_QUERIES])
+        scale = spread(found[key][:SPREAD_QUERIES], sims["base"][key][:SPREAD_QUERIES])
         curve = {
             w: float(score(key, fuse(found[key], sims["base"][key], scale, w))["ndcg@10"].mean())
             for w in WEIGHTS
@@ -148,6 +214,19 @@ def main() -> None:
             "tuning_queries": queries[key].height,
             "tuning_ndcg@10": {str(w): round(v, 4) for w, v in curve.items()},
         }
+        # The lookup gets the same wider candidates, with penalties chosen for it.
+        for name, w in (("fused", weights[s]), ("lookup", float("inf"))):
+            wide = {
+                p: float(
+                    score(key, fuse(found[key], sims["base"][key], scale, w, p))["ndcg@10"].mean()
+                )
+                for p in product(PENALTIES, PENALTIES)
+            }
+            penalties[s, name] = max(wide, key=lambda p: wide[p])
+            best = penalties[s, name]
+            out[s][f"{name}_penalties"] = {
+                "name": str(best[0]), "year": str(best[1]), "tuning_ndcg@10": round(wide[best], 4),
+            }  # fmt: skip
         print(s, out[s], flush=True)
 
     for name, path in (m.split("=", 1) for m in args.model):
@@ -156,11 +235,18 @@ def main() -> None:
     for s in settings:
         key = (s, "val")
         base = sims["base"][key]
-        runs = {"lookup": fuse(found[key], base, 1.0, float("inf"))}
+        age_only = float("inf")
+        runs = {
+            "lookup": fuse(found[key], base, 1.0, age_only),
+            "lookup_wide": fuse(found[key], base, 1.0, age_only, penalties[s, "lookup"]),
+        }
         for name, by_set in sims.items():
-            scale = spread(by_set[s, "tune"][:SPREAD_QUERIES])
+            scale = spread(found[s, "tune"][:SPREAD_QUERIES], by_set[s, "tune"][:SPREAD_QUERIES])
             runs[name] = fuse(found[key], by_set[key], scale, 0.0)
             runs[f"{name}_fused"] = fuse(found[key], by_set[key], scale, weights[s])
+            runs[f"{name}_fused_wide"] = fuse(
+                found[key], by_set[key], scale, weights[s], penalties[s, "fused"]
+            )
         out[s]["n_queries"] = queries[key].height
         for name, ranked in runs.items():
             per_query = score(key, ranked)

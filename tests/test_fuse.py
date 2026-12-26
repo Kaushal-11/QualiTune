@@ -2,6 +2,7 @@ from datetime import date
 
 import numpy as np
 import polars as pl
+import pytest
 
 from qualitune.embed import fuse
 
@@ -34,28 +35,72 @@ def _complaints() -> pl.DataFrame:
     )
 
 
+def _found(age: list[float], match: list[int]) -> list[fuse.Candidates]:
+    return [fuse.Candidates(np.arange(len(age)), np.array(age), np.array(match))]
+
+
 def test_candidates_are_the_vehicles_recalls_already_issued() -> None:
-    rows, age = fuse.past_candidates(_complaints(), _recalls())[0]
-    assert rows.tolist() == [0, 1]
-    assert age.tolist() == [789.0, 28.0]
+    got = fuse.past_candidates(_complaints(), _recalls())[0]
+    assert got.rows.tolist() == [0, 1]
+    assert got.age.tolist() == [789.0, 28.0]
+    assert got.match.tolist() == [fuse.EXACT, fuse.EXACT]
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "same"),
+    [
+        ("FOCUS", "FOCUS ELECTRIC", True),
+        ("F53", "F-53", True),
+        ("RAM 1500", "RAM", True),
+        ("CHEROKEE", "GRAND CHEROKEE", False),
+        ("300", "3000", False),
+        ("RAM 1500", "RAM 2500", False),
+        ("", "FOCUS", False),
+    ],
+)
+def test_same_name(a: str, b: str, same: bool) -> None:
+    assert fuse.same_name(a, b) == fuse.same_name(b, a) == same
+
+
+def test_wide_index_labels_the_closest_match() -> None:
+    def car(model: str, year: int) -> dict[str, object]:
+        return {"make": "FORD", "model": model, "model_year": year}
+
+    vehicles = [
+        [car("FOCUS", 2014), car("FOCUS", 2015)],
+        [car("FOCUS ELECTRIC", 2014)],
+        [car("FOCUS", 2015)],
+        [car("FOCUS", 2016)],
+        [car("FUSION", 2014)],
+    ]
+    index = fuse.WideIndex(pl.DataFrame({"vehicles": vehicles}))
+    assert index.rows("FORD", "FOCUS", 2014) == {0: fuse.EXACT, 1: fuse.NAME, 2: fuse.YEAR}
 
 
 def test_weight_moves_from_similarity_to_age() -> None:
-    found = [(np.array([0, 1]), np.array([789.0, 28.0]))]
+    found = _found([789.0, 28.0], [0, 0])
     sims = [np.array([0.9, 0.5], dtype=np.float32)]
-    scale = fuse.spread(sims)
+    scale = fuse.spread(found, sims)
     assert np.isclose(scale, 0.2)
     assert fuse.fuse(found, sims, scale, 0.0) == [[0, 1]]
     assert fuse.fuse(found, sims, scale, 10.0) == [[1, 0]]
     assert fuse.fuse(found, sims, scale, float("inf")) == [[1, 0]]
 
 
+def test_penalties_drop_or_demote_loose_matches() -> None:
+    found = _found([30.0, 30.0, 30.0], [fuse.EXACT, fuse.NAME, fuse.YEAR])
+    sims = [np.array([0.1, 0.9, 0.5], dtype=np.float32)]
+    assert fuse.fuse(found, sims, 1.0, 0.0) == [[0]]
+    assert fuse.fuse(found, sims, 1.0, 0.0, (0.0, 0.0)) == [[1, 2, 0]]
+    assert fuse.fuse(found, sims, 1.0, 0.0, (1000.0, float("inf"))) == [[0, 1]]
+
+
 def test_rescaled_similarities_give_the_same_ranking() -> None:
-    found = [(np.arange(4), np.array([10.0, 200.0, 900.0, 50.0]))]
+    found = _found([10.0, 200.0, 900.0, 50.0], [0, 0, 0, 0])
     sims = [np.array([0.1, 0.5, 0.9, 0.3], dtype=np.float32)]
     wide = [s * 3 for s in sims]
-    assert fuse.fuse(found, sims, fuse.spread(sims), 0.7) == fuse.fuse(
-        found, wide, fuse.spread(wide), 0.7
+    assert fuse.fuse(found, sims, fuse.spread(found, sims), 0.7) == fuse.fuse(
+        found, wide, fuse.spread(found, wide), 0.7
     )
 
 
