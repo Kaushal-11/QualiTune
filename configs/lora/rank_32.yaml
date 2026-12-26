@@ -1,0 +1,4 @@
+defaults: [default]
+name: rank_32
+rank: 32
+alpha: 64

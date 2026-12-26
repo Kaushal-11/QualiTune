@@ -1,0 +1,3 @@
+defaults: [default]
+name: qwen_0_6b
+model: Qwen/Qwen3-0.6B

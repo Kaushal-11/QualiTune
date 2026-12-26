@@ -1,0 +1,4 @@
+defaults: [default]
+name: few_shot
+rank: 0
+shots: 8

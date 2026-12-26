@@ -1,0 +1,3 @@
+defaults: [default]
+name: zero_shot
+rank: 0

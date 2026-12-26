@@ -12,13 +12,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.multiclass import OneVsRestClassifier
 from sklearn.pipeline import Pipeline, make_pipeline
 
-from qualitune.data.taxonomy import classes
-from qualitune.eval import bootstrap, metrics
-
-
-def indicator(labels: Sequence[Sequence[str]]) -> npt.NDArray[np.bool_]:
-    names = classes()
-    return np.array([[c in row for c in names] for row in labels], dtype=np.bool_)
+from qualitune.eval.classification import indicator, score
 
 
 class SortedTfidf(TfidfVectorizer):  # type: ignore[misc]
@@ -53,17 +47,4 @@ def evaluate(
     model = fit(train["text"].to_list(), indicator(train["labels"].to_list()))
     prob = np.asarray(model.predict_proba(evaluation["text"].to_list()), dtype=np.float64)
     truth = indicator(evaluation["labels"].to_list())
-    t = metrics.best_threshold(truth, prob) if threshold is None else threshold
-    pred = prob >= t
-    micro, macro, per_class = metrics.f1_scores(truth, pred)
-    ci = bootstrap.statistic_ci(lambda i: metrics.f1_scores(truth[i], pred[i])[0], len(truth), 300)
-    return {
-        "n_train": train.height,
-        "n_eval": evaluation.height,
-        "threshold": t,
-        "micro_f1": micro,
-        "micro_f1_ci": ci[1:],
-        "macro_f1": macro,
-        "ece_predicted_labels": metrics.ece(prob[pred], truth[pred]),
-        "per_class_f1": dict(zip(classes(), per_class.round(4).tolist(), strict=True)),
-    }
+    return {"n_train": train.height, **score(truth, prob, threshold)}

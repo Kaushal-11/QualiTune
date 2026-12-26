@@ -1,0 +1,18 @@
+# Reference run. Every other file changes one factor.
+name: default
+model: Qwen/Qwen3-1.7B
+rank: 16               # 0: score the base model without training
+alpha: 32
+dropout: 0.05
+target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+dora: false
+quantize: false        # true: 4-bit base model (QLoRA)
+gradient_checkpointing: false
+n_train: 5000
+epochs: 1
+learning_rate: 2.0e-4
+warmup: 0.05
+batch_size: 8
+grad_accum: 2
+max_text_tokens: 384   # longer than 94% of the training complaints
+shots: 0               # worked examples in the prompt

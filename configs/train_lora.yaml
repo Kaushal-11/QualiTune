@@ -1,0 +1,15 @@
+# python -m qualitune.lora.train lora=default seed=13
+defaults:
+  - lora: default
+  - _self_
+
+seed: 13
+data_dir: data/processed
+results_dir: results
+output_dir: outputs/models
+max_steps: -1          # set for pilots
+eval_limit: null       # first N validation complaints of a fixed random order; null for all
+eval_batch_size: 32
+hydra:
+  run: {dir: "outputs/${now:%Y-%m-%d}/${now:%H-%M-%S}"}
+  job: {chdir: false}

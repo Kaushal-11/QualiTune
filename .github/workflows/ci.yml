@@ -17,5 +17,5 @@ jobs:
         with: {python-version: "3.11", cache: pip}
       - run: pip install -e .[dev,baselines,label]
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install -e .[embed]
+      - run: pip install -e .[embed,lora]
       - run: pytest -n 4
