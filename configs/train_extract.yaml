@@ -1,0 +1,24 @@
+# python -m qualitune.extract.train silver=<folder with the teacher's answers> seed=13
+defaults:
+  - lora: default
+  - _self_
+
+name: extract_1_7b     # the run is called <name>_s<seed>
+silver: ???            # folder with <teacher>_train*.jsonl
+seed: 13
+data_dir: data/processed
+results_dir: results
+output_dir: outputs/models     # checkpoints
+answers_dir: outputs/answers   # what the trained model writes for the hand-labelled complaints
+adapters_dir: outputs/adapters
+max_steps: -1
+save_every: 100
+eval_batch_size: 32
+lora:
+  epochs: 2
+  max_text_tokens: 1024
+  gradient_checkpointing: false
+  micro_batch: 2
+hydra:
+  run: {dir: "outputs/${now:%Y-%m-%d}/${now:%H-%M-%S}"}
+  job: {chdir: false}

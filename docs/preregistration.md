@@ -11,6 +11,7 @@ Changes after the first test-set run are listed at the bottom with a reason.
 - **Ties:** differences below the seed standard deviation of the default run are reported as ties.
 
 - **Extraction:** the 300 hand-labelled complaints come from the test period, so they are split once at random (`configs/extraction_split.json`), before any model has seen them. 100 (`dev`) choose the teacher model and the prompt. The other 200 (`test`) are scored only for the final results.
+- **Extraction, final comparison** (fixed after the pilot on `dev`, before any answer to `test` was scored): the teacher is Qwen3-14B in 4-bit. It ties with 32B on `dev` (field match 0.700 and 0.723, paired 95% interval of the difference -0.028 to 0.070) and is more than twice as fast. The student is Qwen3-1.7B, rank 16, trained for two epochs on the teacher's valid answers to 5,000 random training complaints. Comparison (3) for extraction is this student, averaged over seeds 13, 14 and 15, against the untrained Qwen3-1.7B with the full instructions and one example. The measure is field match on `test`, where an invalid answer counts as wrong. The 0.6B student is secondary. If `dev` shows a fault in the training, it is fixed before `test` is scored.
 
 ## Hypotheses
 

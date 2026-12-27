@@ -1,10 +1,11 @@
-"""Let a model extract the facts from the complaints of one split (GPU).
+"""Let a model extract the facts from complaints (GPU).
 
 python -m qualitune.extract.generate --model Qwen/Qwen3-14B --quantize --name qwen_14b \
     --data /kaggle/input/... --out /kaggle/working/extraction
 
-Writes the raw answers. Scoring needs the hand labels, which stay on the labelling PC:
-see qualitune.extract.score.
+`--split train --shard 0/2` answers half of a fixed random sample of training complaints, for a
+teacher model. Writes the raw answers; a rerun continues after the last saved ones.
+Scoring needs the hand labels, which stay on the labelling PC: see qualitune.extract.score.
 """
 
 import argparse
@@ -18,6 +19,8 @@ import polars as pl
 from qualitune.embed.dense_eval import free_memory
 from qualitune.eval.record import git_hash
 from qualitune.extract import schema
+
+SAMPLE_SEED = 13
 
 
 def load(name: str, quantize: bool) -> tuple[Any, Any]:
@@ -78,46 +81,99 @@ def generate(
     return out
 
 
-def main() -> None:
+def read(data: Path, split: str, limit: int = 0) -> pl.DataFrame:
+    """The hand-labelled complaints of `dev` or `test`, or `limit` random training complaints."""
+    complaints = pl.read_parquet(data / "complaints.parquet", columns=["odi_no", "text", "split"])
+    if split == "train":
+        rows = complaints.filter(pl.col("split") == "train").sort("odi_no")
+        return rows.sample(fraction=1.0, shuffle=True, seed=SAMPLE_SEED).head(limit)
+    wanted = schema.split_ids(split)
+    rows = complaints.filter(pl.col("odi_no").is_in(wanted)).sort("odi_no")
+    if rows["odi_no"].to_list() != sorted(wanted):
+        raise ValueError(f"found {rows.height} of {len(wanted)} complaints in the data")
+    return rows
+
+
+def saved(path: Path) -> dict[str, str]:
+    """Raw answers by complaint. A last line that was cut off by a stop is ignored."""
+    out: dict[str, str] = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines(keepends=True):
+            if line.endswith("\n"):
+                row = json.loads(line)
+                out[row["odi_no"]] = row["raw"]
+    return out
+
+
+def answer(
+    model: Any, tokenizer: Any, complaints: pl.DataFrame, path: Path, info: dict[str, Any], *,
+    short: bool = False, batch_size: int = 8, max_text_tokens: int = 1024, chunk: int = 200,
+) -> dict[str, Any]:  # fmt: skip
+    """Write the raw answers to `path`, chunk by chunk, and a summary next to it."""
     import torch
 
+    done = saved(path)
+    if unknown := set(done) - set(complaints["odi_no"]):
+        raise ValueError(f"{path} holds {len(unknown)} answers for other complaints")
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    def write(answers: dict[str, str], mode: str) -> None:
+        with path.open(mode, encoding="utf-8", newline="\n") as f:
+            f.writelines(json.dumps({"odi_no": o, "raw": r}) + "\n" for o, r in answers.items())
+
+    write(done, "w")
+    todo = complaints.filter(~pl.col("odi_no").is_in(list(done)))
+    start = time.time()
+    for at in range(0, todo.height, chunk):
+        part = todo[at : at + chunk]
+        rows = schema.encode(tokenizer, part["text"].to_list(), max_text_tokens, short)
+        answers = generate(model, tokenizer, rows, batch_size)
+        new = dict(zip(part["odi_no"].to_list(), answers, strict=True))
+        write(new, "a")
+        done |= new
+        print(f"{path.stem}: {len(done)}/{complaints.height} saved", flush=True)
+    seconds = time.time() - start
+    gpus = range(torch.cuda.device_count())
+    summary = {
+        **info, "git": git_hash(), "max_text_tokens": max_text_tokens, "gpus": len(gpus),
+        "short_prompt": short,
+        "complaints_per_second": round(todo.height / seconds, 3) if todo.height else None,
+        "peak_vram_gb": round(sum(torch.cuda.max_memory_reserved(g) for g in gpus) / 2**30, 2),
+        "valid": sum(schema.parse(a) is not None for a in done.values()), "n": len(done),
+    }  # fmt: skip
+    path.with_suffix(".json").write_text(json.dumps(summary, indent=2) + "\n")
+    print(summary, flush=True)
+    return summary
+
+
+def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--model", required=True)
     p.add_argument("--name", required=True)
     p.add_argument("--data", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
-    p.add_argument("--split", choices=["dev", "test"], default="dev")  # test: final results only
+    # test: final results only
+    p.add_argument("--split", choices=["dev", "test", "train"], nargs="+", default=["dev"])
+    p.add_argument("--limit", type=int, default=5000, help="number of training complaints")
+    p.add_argument("--shard", default="0/1", help="part/parts, to share one split between GPUs")
     p.add_argument("--quantize", action="store_true")
     p.add_argument("--batch-size", type=int, default=8)
     p.add_argument("--max-text-tokens", type=int, default=1024)
     args = p.parse_args()
 
-    wanted = schema.split_ids(args.split)
-    complaints = pl.read_parquet(args.data / "complaints.parquet", columns=["odi_no", "text"])
-    complaints = complaints.filter(pl.col("odi_no").is_in(wanted)).sort("odi_no")
-    if complaints["odi_no"].to_list() != sorted(wanted):
-        raise ValueError(f"found {complaints.height} of {len(wanted)} complaints in the data")
-
+    part, parts = map(int, args.shard.split("/"))
+    if not 0 <= part < parts:
+        raise ValueError(f"no shard {args.shard}")
+    # Read first: a mistake in the data should not cost a model download.
+    jobs = [(s, read(args.data, s, args.limit).gather_every(parts, part)) for s in args.split]
     model, tokenizer = load(args.model, args.quantize)
-    rows = schema.encode(tokenizer, complaints["text"].to_list(), args.max_text_tokens)
-    start = time.time()
-    answers = generate(model, tokenizer, rows, args.batch_size)
-    seconds = time.time() - start
-
-    args.out.mkdir(parents=True, exist_ok=True)
-    with (args.out / f"{args.name}_{args.split}.jsonl").open("w", encoding="utf-8") as f:
-        for odi, raw in zip(complaints["odi_no"], answers, strict=True):
-            f.write(json.dumps({"odi_no": odi, "raw": raw}) + "\n")
-    gpus = range(torch.cuda.device_count())
-    info = {
-        "model": args.model, "split": args.split, "quantize": args.quantize, "git": git_hash(),
-        "max_text_tokens": args.max_text_tokens, "gpus": len(gpus),
-        "complaints_per_second": round(len(rows) / seconds, 3),
-        "peak_vram_gb": round(sum(torch.cuda.max_memory_reserved(g) for g in gpus) / 2**30, 2),
-        "valid": sum(schema.parse(a) is not None for a in answers), "n": len(answers),
-    }  # fmt: skip
-    (args.out / f"{args.name}_{args.split}.json").write_text(json.dumps(info, indent=2) + "\n")
-    print(info, flush=True)
+    for split, complaints in jobs:
+        tail = f"-{part}" if parts > 1 else ""
+        answer(
+            model, tokenizer, complaints, args.out / f"{args.name}_{split}{tail}.jsonl",
+            {"model": args.model, "split": split, "quantize": args.quantize},
+            batch_size=args.batch_size, max_text_tokens=args.max_text_tokens,
+        )  # fmt: skip
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ python -m qualitune.lora.train lora=zero_shot
 import json
 import math
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -146,7 +146,26 @@ def fit(
     model: Any, rows: list[list[int]], truth: metrics.Bool, codes: list[int], pad: int,
     cfg: DictConfig, checkpoint: Path | None = None,
 ) -> dict[str, Any]:  # fmt: skip
-    """Train the adapter. Returns the loss curve and the speed.
+    """Train the adapter to score every class against "none". See `optimise`."""
+    import torch
+
+    params = [p for p in model.parameters() if p.requires_grad]
+    target = torch.tensor(truth, dtype=torch.float32, device=params[0].device)
+
+    def loss(part: list[int]) -> Any:
+        s = code_logits(model, [rows[i] for i in part], codes, pad)
+        return torch.nn.functional.binary_cross_entropy_with_logits(
+            s[:, :-1] - s[:, -1:], target[part]
+        )
+
+    return optimise(model, [len(r) for r in rows], loss, cfg, checkpoint)
+
+
+def optimise(
+    model: Any, lengths: list[int], loss_of: Callable[[list[int]], Any], cfg: DictConfig,
+    checkpoint: Path | None = None,
+) -> dict[str, Any]:  # fmt: skip
+    """Train on `loss_of`, the mean loss of the given rows. Returns the loss curve and the speed.
 
     With a checkpoint path, the state is saved there every `save_every` steps and after the last
     one. A run that finds its own checkpoint continues from it, with the same batches and dropout.
@@ -156,7 +175,7 @@ def fit(
     e = cfg.lora
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=e.learning_rate, weight_decay=0.0)
-    total = math.ceil(e.epochs * len(rows) / e.batch_size)
+    total = math.ceil(e.epochs * len(lengths) / e.batch_size)
     if cfg.max_steps > 0:
         total = min(total, cfg.max_steps)
     warmup = max(1, round(e.warmup * total))
@@ -169,9 +188,6 @@ def fit(
     schedule = torch.optim.lr_scheduler.LambdaLR(optimizer, rate)
     scaler = torch.amp.GradScaler(enabled=torch.cuda.is_available())
     rng = np.random.default_rng(cfg.seed)
-    lengths = [len(r) for r in rows]
-    device = params[0].device
-    target = torch.tensor(truth, dtype=torch.float32, device=device)
 
     def forever() -> Iterator[list[int]]:
         while True:
@@ -182,10 +198,7 @@ def fit(
         out = 0.0
         for at in range(0, len(batch), micro):
             part = batch[at : at + micro]
-            s = code_logits(model, [rows[i] for i in part], codes, pad)
-            loss = torch.nn.functional.binary_cross_entropy_with_logits(
-                s[:, :-1] - s[:, -1:], target[part]
-            ) * (len(part) / len(batch))
+            loss = loss_of(part) * (len(part) / len(batch))
             scaler.scale(loss).backward()
             out += loss.item()
         return out
@@ -197,7 +210,7 @@ def fit(
     speed_only = {"micro_batch", "gradient_checkpointing"}
     settings = {k: v for k, v in OmegaConf.to_container(e, resolve=True).items()  # type: ignore[union-attr]
                 if k not in speed_only}  # fmt: skip
-    key = json.dumps([settings, int(cfg.seed), total, len(rows), sum(lengths)], sort_keys=True)
+    key = json.dumps([settings, int(cfg.seed), total, len(lengths), sum(lengths)], sort_keys=True)
 
     def save(step: int) -> None:
         assert checkpoint is not None

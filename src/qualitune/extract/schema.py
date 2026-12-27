@@ -96,10 +96,30 @@ def instructions() -> str:
     )
 
 
-def encode(tokenizer: Any, texts: Sequence[str], max_text_tokens: int) -> list[list[int]]:
+def short_instructions() -> str:
+    """For trained models: only the allowed values. The rules are learned from the examples."""
+    lines = [f"{field}: {', '.join(values)}" for field, values in options().items()]
+    return "\n".join(
+        [
+            "Extract four facts from a vehicle owner's complaint as one JSON object.",
+            "component is a list, the other fields have one value. Allowed values:",
+            *lines,
+            f"Complaint: {MARK}",
+        ]
+    )
+
+
+def dump(answer: Answer) -> str:
+    """The text a model is trained to write."""
+    return json.dumps({f: answer[f] for f in FIELDS})
+
+
+def encode(
+    tokenizer: Any, texts: Sequence[str], max_text_tokens: int, short: bool = False
+) -> list[list[int]]:
     """Token ids per complaint. Only the complaint is cut, never the instructions."""
     chat = tokenizer.apply_chat_template(
-        [{"role": "user", "content": instructions()}],
+        [{"role": "user", "content": short_instructions() if short else instructions()}],
         tokenize=False,
         add_generation_prompt=True,
         enable_thinking=False,

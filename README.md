@@ -108,7 +108,7 @@ The 4B model, rank 32 and DoRA are ties with the default. Memory and speed are n
 | Hand labels: 300 for extraction, 200 to check label noise (one annotator, one pass) | Done |
 | Embedding fine-tuning: 9 runs, compression, combination with recall age | Done on validation |
 | LoRA adapters for Qwen3, classification: 11 trained settings and seeds, then all the data | Done on validation |
-| LoRA adapters for Qwen3, extraction | Next |
+| LoRA adapters for Qwen3, extraction: teacher chosen, small models to be trained on its answers | In progress |
 | Early warning, demo and final test-set scores | Planned |
 
 ## Setup
