@@ -317,12 +317,7 @@ def run(cfg: DictConfig) -> dict[str, Any]:
     out["eval_samples_per_second"] = round(len(rows) / (time.time() - start), 2)
     truth = classification.indicator(val["labels"].to_list())
     out |= classification.score(truth, prob)
-    # Counts per complaint are enough to bootstrap F1 and compare two runs. No text is saved.
-    pred = prob >= out["threshold"]
-    counts = {
-        "hits": (truth & pred).sum(1), "predicted": pred.sum(1), "actual": truth.sum(1)
-    }  # fmt: skip
-    save_queries(name, val.select("odi_no").with_columns(**counts), results)
+    save_queries(name, classification.counts(val, truth, prob, out["threshold"]), results)
     config = {
         "seed": cfg.seed, "split": "val", "max_steps": cfg.max_steps,
         **OmegaConf.to_container(e, resolve=True),  # type: ignore[dict-item]

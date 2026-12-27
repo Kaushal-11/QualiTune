@@ -12,7 +12,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.multiclass import OneVsRestClassifier
 from sklearn.pipeline import Pipeline, make_pipeline
 
-from qualitune.eval.classification import indicator, score
+from qualitune.eval.classification import counts, indicator, score
 
 
 class SortedTfidf(TfidfVectorizer):  # type: ignore[misc]
@@ -42,9 +42,13 @@ def build(seed: int = 13) -> Pipeline:
 
 def evaluate(
     train: pl.DataFrame, evaluation: pl.DataFrame, threshold: float | None
-) -> dict[str, Any]:
-    """Fit on `train`. With no threshold given, tune it on `evaluation` (validation only)."""
+) -> tuple[dict[str, Any], pl.DataFrame]:
+    """Fit on `train`. Returns the scores and the counts per complaint.
+
+    With no threshold given, tune it on `evaluation` (validation only).
+    """
     model = fit(train["text"].to_list(), indicator(train["labels"].to_list()))
     prob = np.asarray(model.predict_proba(evaluation["text"].to_list()), dtype=np.float64)
     truth = indicator(evaluation["labels"].to_list())
-    return {"n_train": train.height, **score(truth, prob, threshold)}
+    out = score(truth, prob, threshold)
+    return {"n_train": train.height, **out}, counts(evaluation, truth, prob, out["threshold"])

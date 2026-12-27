@@ -144,9 +144,9 @@ def _toy_labelled(n: int = 240) -> pl.DataFrame:
 
 def test_tfidf_learns_and_shuffled_labels_do_not() -> None:
     df = _toy_labelled()
-    assert tfidf.evaluate(df, df, 0.5)["micro_f1"] == 1.0
+    assert tfidf.evaluate(df, df.with_row_index("odi_no"), 0.5)[0]["micro_f1"] == 1.0
     shuffled = df.with_columns(pl.col("labels").shuffle(seed=1))
-    assert tfidf.evaluate(shuffled, df, 0.5)["micro_f1"] < 0.75
+    assert tfidf.evaluate(shuffled, df.with_row_index("odi_no"), 0.5)[0]["micro_f1"] < 0.75
 
 
 def test_noise_audit_finds_planted_errors() -> None:
@@ -158,3 +158,26 @@ def test_noise_audit_finds_planted_errors() -> None:
     out = noise.flag_issues(df.with_columns(pl.Series("labels", labels)))
     assert set(planted) <= set(np.flatnonzero(out["label_issue"].to_numpy()).tolist())
     assert out["label_issue"].sum() < 20
+
+
+def test_learning_curve_pairs_runs_and_draws_every_size(tmp_path: Path) -> None:
+    from xml.etree import ElementTree
+
+    from qualitune.eval import learning_curve
+
+    (tmp_path / "runs").mkdir()
+    ids = [str(i) for i in range(40)]
+    weak = pl.DataFrame({"odi_no": ids, "hits": [1, 0] * 20, "predicted": 1, "actual": 1})
+    strong = weak.with_columns(hits=pl.lit(1)).reverse()  # another order must not matter
+    weak.write_parquet(tmp_path / "runs" / "weak_queries.parquet")
+    strong.write_parquet(tmp_path / "runs" / "strong_queries.parquet")
+    gain, low, high = learning_curve.f1_gain("weak", "strong", tmp_path)
+    assert gain == 0.5 and 0 < low < gain < high < 1
+    strong.head(39).write_parquet(tmp_path / "runs" / "short_queries.parquet")
+    with pytest.raises(ValueError, match="complaints differ"):
+        learning_curve.f1_gain("weak", "short", tmp_path)
+
+    svg = learning_curve.draw_svg({1000: 0.66, 5000: 0.72}, {1000: 0.56, 5000: 0.65})
+    root = ElementTree.fromstring(svg)
+    assert len(root.findall("{http://www.w3.org/2000/svg}circle")) == 4
+    assert "TF-IDF 0.650" in svg
