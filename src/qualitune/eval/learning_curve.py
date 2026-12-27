@@ -53,7 +53,7 @@ def f1_gain(a: str, b: str, results: Path) -> tuple[float, float, float]:
 
 def draw_svg(lora: Curve, tfidf: Curve) -> str:
     """A line chart with a log scale for the training size."""
-    left, right, top, bottom = 64, 600, 92, 340
+    left, right, top, bottom = 64, 575, 92, 340
     sizes = sorted(lora)
     lo, hi = 0.5, 0.8
 

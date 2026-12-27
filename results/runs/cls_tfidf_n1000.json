@@ -1,0 +1,50 @@
+{
+  "name": "cls_tfidf_n1000",
+  "git": "2d99dc4dafd20f18ae4f8cb3a24cf4f7410eafb9",
+  "data": {
+    "complaints": "ecbe9daaa8a113a0557dd8e4dccc82cc3af78adf282f0c0060f7c34fde1da1fd",
+    "recalls": "ccdef139887d1d2db7d14df0674e0d86bff64cc3cd89c1b74675dbc4eba62e0a",
+    "pairs": "0be631ec093750298fa599522bb131424f5ef440835b5288036691673df0b89c"
+  },
+  "config": {
+    "model": "tfidf+logreg",
+    "split": "val",
+    "seed": 13,
+    "n_train": 1000
+  },
+  "metrics": {
+    "n_train": 1000,
+    "n_eval": 13879,
+    "threshold": 0.175,
+    "micro_f1": 0.5632866943979256,
+    "micro_f1_ci": [
+      0.5575295697390272,
+      0.5685047767538368
+    ],
+    "macro_f1": 0.3173265781567102,
+    "ece_predicted_labels": 0.21745390163518924,
+    "per_class_f1": {
+      "air_bags": 0.7179,
+      "back_over_prevention": 0.0,
+      "brakes": 0.6296,
+      "collision_avoidance": 0.0591,
+      "electrical": 0.5164,
+      "engine": 0.6606,
+      "exterior_lighting": 0.1891,
+      "fuel_propulsion": 0.4847,
+      "lane_departure": 0.0,
+      "latches_locks": 0.0,
+      "power_train": 0.6004,
+      "seat_belts": 0.4679,
+      "seats": 0.1196,
+      "speed_control": 0.0236,
+      "stability_traction": 0.0,
+      "steering": 0.8331,
+      "structure": 0.4912,
+      "suspension": 0.298,
+      "tires": 0.1556,
+      "visibility": 0.4078,
+      "wheels": 0.0093
+    }
+  }
+}

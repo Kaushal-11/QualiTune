@@ -1,6 +1,6 @@
 {
   "name": "cls_tfidf_val",
-  "git": "uncommitted-dirty",
+  "git": "2d99dc4dafd20f18ae4f8cb3a24cf4f7410eafb9",
   "data": {
     "complaints": "ecbe9daaa8a113a0557dd8e4dccc82cc3af78adf282f0c0060f7c34fde1da1fd",
     "recalls": "ccdef139887d1d2db7d14df0674e0d86bff64cc3cd89c1b74675dbc4eba62e0a",
@@ -9,19 +9,20 @@
   "config": {
     "model": "tfidf+logreg",
     "split": "val",
-    "seed": 13
+    "seed": 13,
+    "n_train": null
   },
   "metrics": {
     "n_train": 107379,
     "n_eval": 13879,
     "threshold": 0.275,
-    "micro_f1": 0.7148674523340794,
+    "micro_f1": 0.7148520726017422,
     "micro_f1_ci": [
-      0.7099253890349518,
-      0.7205851022602503
+      0.7099105503343894,
+      0.7198164824721235
     ],
-    "macro_f1": 0.6208210737985363,
-    "ece_predicted_labels": 0.04124015319578258,
+    "macro_f1": 0.6208187161760164,
+    "ece_predicted_labels": 0.0412169057491106,
     "per_class_f1": {
       "air_bags": 0.842,
       "back_over_prevention": 0.4437,
