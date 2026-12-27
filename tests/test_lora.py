@@ -226,3 +226,46 @@ def test_training_recovers_when_out_of_memory(
     tight, micro = adapter(limit=3)
     assert micro == 2 and tried[6:9] == [8, 4, 2]
     assert torch.allclose(plenty, tight, atol=1e-4)
+
+
+def test_a_stopped_run_continues_to_the_same_adapter(
+    tiny: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import torch
+
+    cfg = _config(tiny, tmp_path, "save_every=2", "lora.dropout=0.2",
+                  "lora.gradient_checkpointing=false")  # fmt: skip
+    df = _complaints().filter(pl.col("split") == "train")
+    truth = classification.indicator(df["labels"].to_list())
+
+    def fit(checkpoint: Path, seed: int = 0) -> tuple[list[torch.Tensor], dict[str, object]]:
+        torch.manual_seed(1)
+        model, tokenizer = train.load(cfg)
+        torch.manual_seed(seed)
+        rows = prompt.encode(tokenizer, df["text"].to_list(), 384)
+        out = train.fit(model, rows, truth, prompt.code_ids(tokenizer), 0, cfg, checkpoint)
+        return [p.detach() for p in model.parameters() if p.requires_grad], out
+
+    whole, expected = fit(tmp_path / "whole.pt")
+
+    real, calls = train.code_logits, 0
+
+    def stops(*args: object) -> object:
+        nonlocal calls
+        calls += 1
+        if calls > 8:  # two pieces per batch: stops in step 5, after the checkpoint of step 4
+            raise RuntimeError("session ended")
+        return real(*args)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(train, "code_logits", stops)
+    with pytest.raises(RuntimeError, match="session ended"):
+        fit(tmp_path / "stopped.pt")
+    monkeypatch.setattr(train, "code_logits", real)
+    # Another random state: everything needed must come from the checkpoint.
+    resumed, got = fit(tmp_path / "stopped.pt", seed=99)
+    assert got["loss_every_20_steps"] == expected["loss_every_20_steps"]
+    assert all(torch.equal(a, b) for a, b in zip(whole, resumed, strict=True))
+
+    cfg.seed = 14
+    with pytest.raises(ValueError, match="other settings"):
+        fit(tmp_path / "stopped.pt")

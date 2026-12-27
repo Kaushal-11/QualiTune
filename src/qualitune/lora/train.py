@@ -4,6 +4,7 @@ python -m qualitune.lora.train lora=default seed=13
 python -m qualitune.lora.train lora=zero_shot
 """
 
+import json
 import math
 import time
 from collections.abc import Iterator, Sequence
@@ -138,9 +139,13 @@ def predict(
 
 def fit(
     model: Any, rows: list[list[int]], truth: metrics.Bool, codes: list[int], pad: int,
-    cfg: DictConfig,
+    cfg: DictConfig, checkpoint: Path | None = None,
 ) -> dict[str, Any]:  # fmt: skip
-    """Train the adapter. Returns the loss curve and the speed."""
+    """Train the adapter. Returns the loss curve and the speed.
+
+    With a checkpoint path, the state is saved there every `save_every` steps and after the last
+    one. A run that finds its own checkpoint continues from it, with the same batches and dropout.
+    """
     import torch
 
     e = cfg.lora
@@ -183,9 +188,52 @@ def fit(
     source, micro = forever(), int(e.micro_batch)
     curve: list[float] = []
     seen = tokens = skipped = 0
+    # A checkpoint is only valid for the same data, seed, settings and length.
+    speed_only = {"micro_batch", "gradient_checkpointing"}
+    settings = {k: v for k, v in OmegaConf.to_container(e, resolve=True).items()  # type: ignore[union-attr]
+                if k not in speed_only}  # fmt: skip
+    key = json.dumps([settings, int(cfg.seed), total, len(rows), sum(lengths)], sort_keys=True)
+
+    def save(step: int) -> None:
+        assert checkpoint is not None
+        checkpoint.parent.mkdir(parents=True, exist_ok=True)
+        part = checkpoint.with_suffix(".part")
+        torch.save(
+            {
+                "key": key, "step": step, "params": [p.detach().cpu() for p in params],
+                "optimizer": optimizer.state_dict(), "schedule": schedule.state_dict(),
+                "scaler": scaler.state_dict(), "rng": torch.get_rng_state(),
+                "cuda_rng": torch.cuda.get_rng_state() if torch.cuda.is_available() else None,
+                "curve": curve, "seen": seen, "tokens": tokens, "skipped": int(skipped),
+                "micro": micro, "seconds": time.time() - start,
+            },
+            part,
+        )  # fmt: skip
+        part.replace(checkpoint)  # a crash while writing leaves the previous checkpoint intact
+
+    first, spent = 0, 0.0
+    if checkpoint is not None and checkpoint.exists():
+        state = torch.load(checkpoint, map_location="cpu", weights_only=True)
+        if state["key"] != key:
+            raise ValueError(f"{checkpoint} belongs to a run with other settings or data")
+        with torch.no_grad():
+            for p, saved in zip(params, state["params"], strict=True):
+                p.copy_(saved)
+        optimizer.load_state_dict(state["optimizer"])
+        schedule.load_state_dict(state["schedule"])
+        scaler.load_state_dict(state["scaler"])
+        torch.set_rng_state(state["rng"])
+        if state["cuda_rng"] is not None and torch.cuda.is_available():
+            torch.cuda.set_rng_state(state["cuda_rng"])
+        curve, seen, tokens = state["curve"], state["seen"], state["tokens"]
+        skipped, micro = state["skipped"], state["micro"]
+        first, spent = state["step"], state["seconds"]
+        for _ in range(first):  # the batch order depends only on the seed
+            next(source)
+        print(f"continuing from step {first}/{total}", flush=True)
     model.train()
-    start = time.time()
-    for step in range(total):
+    start = time.time() - spent
+    for step in range(first, total):
         batch = next(source)
         while True:
             try:
@@ -216,6 +264,9 @@ def fit(
             speed = seen / (time.time() - start)
             recent = float(np.mean(curve[-20:]))
             print(f"step {step + 1}/{total} loss {recent:.4f} {speed:.1f} samples/s", flush=True)
+        due = cfg.save_every > 0 and ((step + 1) % cfg.save_every == 0 or step + 1 == total)
+        if checkpoint is not None and due:
+            save(step + 1)
     seconds = time.time() - start
     return {
         "steps": total,
@@ -250,7 +301,8 @@ def run(cfg: DictConfig) -> dict[str, Any]:
     if e.rank:
         rows = prompt.encode(tokenizer, train["text"].to_list(), e.max_text_tokens, shots)
         truth = classification.indicator(train["labels"].to_list())
-        out = {"n_train": train.height, **fit(model, rows, truth, codes, pad, cfg)}
+        checkpoint = Path(cfg.output_dir) / name / "checkpoint.pt"
+        out = {"n_train": train.height, **fit(model, rows, truth, codes, pad, cfg, checkpoint)}
         out["peak_vram_gb"] = round(torch.cuda.max_memory_reserved() / 2**30, 2) if cuda else None
         adapter = Path(cfg.output_dir) / name / "adapter"
         model.save_pretrained(str(adapter))
@@ -276,6 +328,7 @@ def run(cfg: DictConfig) -> dict[str, Any]:
         **OmegaConf.to_container(e, resolve=True),  # type: ignore[dict-item]
     }  # fmt: skip
     save_run(name, out, config, results)
+    (Path(cfg.output_dir) / name / "checkpoint.pt").unlink(missing_ok=True)  # the run is complete
     print({k: v for k, v in out.items() if k != "per_class_f1"}, flush=True)
     return out
 

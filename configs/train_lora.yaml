@@ -8,6 +8,7 @@ data_dir: data/processed
 results_dir: results
 output_dir: outputs/models
 max_steps: -1          # set for pilots
+save_every: 0          # steps between checkpoints; 0 for none. A rerun continues from the last one
 eval_limit: null       # first N validation complaints of a fixed random order; null for all
 eval_batch_size: 32
 hydra:
