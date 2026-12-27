@@ -51,6 +51,18 @@ def batches(lengths: Sequence[int], size: int, rng: np.random.Generator) -> Iter
         yield out[i]
 
 
+def four_bit() -> Any:
+    import torch
+    from transformers import BitsAndBytesConfig
+
+    return BitsAndBytesConfig(
+        load_in_4bit=True,
+        bnb_4bit_quant_type="nf4",
+        bnb_4bit_use_double_quant=True,
+        bnb_4bit_compute_dtype=torch.float16,
+    )
+
+
 def load(cfg: DictConfig) -> tuple[Any, Any]:
     """The base model, with an adapter when the rank is above zero, and its tokenizer."""
     import torch
@@ -59,14 +71,7 @@ def load(cfg: DictConfig) -> tuple[Any, Any]:
     e, cuda = cfg.lora, torch.cuda.is_available()
     options: dict[str, Any] = {"dtype": torch.float16 if cuda else torch.float32}
     if e.quantize:
-        from transformers import BitsAndBytesConfig
-
-        options["quantization_config"] = BitsAndBytesConfig(
-            load_in_4bit=True,
-            bnb_4bit_quant_type="nf4",
-            bnb_4bit_use_double_quant=True,
-            bnb_4bit_compute_dtype=torch.float16,
-        )
+        options["quantization_config"] = four_bit()
         options["device_map"] = {"": 0}
     model = AutoModelForCausalLM.from_pretrained(e.model, **options)
     if cuda and not e.quantize:

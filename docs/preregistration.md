@@ -10,6 +10,8 @@ Changes after the first test-set run are listed at the bottom with a reason.
 - **Test:** paired bootstrap, two-sided, alpha 0.05, Holm-corrected over the three comparisons.
 - **Ties:** differences below the seed standard deviation of the default run are reported as ties.
 
+- **Extraction:** the 300 hand-labelled complaints come from the test period, so they are split once at random (`configs/extraction_split.json`), before any model has seen them. 100 (`dev`) choose the teacher model and the prompt. The other 200 (`test`) are scored only for the final results.
+
 ## Hypotheses
 
 1. Fine-tuning improves text-only retrieval more than vehicle-filtered retrieval.
