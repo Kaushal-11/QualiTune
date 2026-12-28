@@ -6,7 +6,9 @@ QualiTune works on public NHTSA owner complaints and safety recalls. It covers c
 
 ## Results so far
 
-Two tasks are done on validation data: finding the recall that fits a complaint, and [naming the faulty component](#component-classification).
+- [Finding the recall](#finding-the-recall) that fits a complaint: done on validation data.
+- [Naming the faulty component](#component-classification): done on validation data.
+- [Extracting facts](#fact-extraction) as JSON: final result on hand-labelled test complaints.
 
 ### Finding the recall
 
@@ -14,7 +16,7 @@ Two tasks are done on validation data: finding the recall that fits a complaint,
 
 A fine-tuned 33M-parameter embedding model, combined with the age of each recall and a more forgiving vehicle match, ranks the right recall much better than a lookup by vehicle and date: nDCG@10 rises from 0.65 to 0.82 on 1,000 complaints from 2023. With the same vehicle match, the lookup alone reaches 0.67.
 
-nDCG@10 is 1.0 when the right recall is always ranked first. All scores are on 2023 validation data. **The test set (2024 onwards) has not been scored yet.**
+nDCG@10 is 1.0 when the right recall is always ranked first. All scores are on 2023 validation data. **The test set (2024 onwards) has not been scored yet for this task.**
 
 #### Searching all recalls by text alone
 
@@ -99,6 +101,32 @@ The 4B model, rank 32 and DoRA are ties with the default. Memory and speed are n
 - **The labels are noisy.** They come from NHTSA. In a hand check of 94 random complaints that could be judged, 33% had a wrong or missing label, so part of the measured error may not be the model's.
 - **The decision threshold was tuned on the same validation complaints,** for both methods. The test set will use that fixed threshold.
 
+### Fact extraction
+
+**Task:** read a complaint and return four facts as JSON: the faulty components, the failure mode, what the vehicle was doing, and whether the fault is a safety risk. Each fact has a closed list of allowed values.
+
+There are few hand labels, so a large open model taught a small one. Qwen3-14B labelled 5,000 random complaints from 2015-2022, and the 4,773 valid answers trained LoRA adapters. **The trained Qwen3-1.7B gets 71% of the facts right, against 40% before training,** and always writes valid JSON.
+
+Final scores on 200 hand-labelled complaints from 2024 onwards. The models and this comparison were [fixed](docs/preregistration.md) before the test labels were used.
+
+| Model | Facts right | All four right | Valid JSON | Complaints/s on one T4 |
+|---|---|---|---|---|
+| Always the most common answer | 42.3% | 0.5% | - | - |
+| Qwen3-0.6B, untrained | 21.9% | 1.0% | 74.5% | 2.4 |
+| Qwen3-1.7B, untrained | 40.0% | 12.5% | 64.5% | 2.1 |
+| Qwen3-14B, the teacher (4-bit) | 65.6% | 26.0% | 93.0% | 0.28 |
+| **Qwen3-0.6B, trained** | **69.8%** | 24.5% | 100% | 5.1 |
+| **Qwen3-1.7B, trained** (mean of 3 seeds) | **71.3%** | 27.2% | 100% | 3.6 |
+
+Training adds 31.3 points to the 1.7B model (95% interval 26.3 to 36.3, paired bootstrap). The three seeds score 71.0% to 71.6%. The 0.6B model is a tie with it.
+
+#### What to keep in mind
+
+- **The student does not understand complaints better than its teacher.** An invalid answer counts as wrong, and only the teacher gives those. On the 186 complaints where its answer is valid, the two tie (71.4% and 70.6%).
+- **Part of the gain is valid JSON.** Where the untrained 1.7B model gave a valid answer, training adds 10 points (62% to 72%). Forcing valid output while decoding could close part of the gap without training. That was not tested.
+- **The speeds are not fully comparable.** Trained models use a shorter prompt, and the teacher ran in smaller batches.
+- **One person made the labels,** in one pass, so some of the remaining errors may be a matter of judgment.
+
 ## Status
 
 | Part | State |
@@ -108,8 +136,9 @@ The 4B model, rank 32 and DoRA are ties with the default. Memory and speed are n
 | Hand labels: 300 for extraction, 200 to check label noise (one annotator, one pass) | Done |
 | Embedding fine-tuning: 9 runs, compression, combination with recall age | Done on validation |
 | LoRA adapters for Qwen3, classification: 11 trained settings and seeds, then all the data | Done on validation |
-| LoRA adapters for Qwen3, extraction: teacher chosen, small models to be trained on its answers | In progress |
-| Early warning, demo and final test-set scores | Planned |
+| LoRA adapters for Qwen3, extraction: 14B teacher, 1.7B and 0.6B students | Done on test |
+| Early warning | In progress |
+| Demo and the other final test-set scores | Planned |
 
 ## Setup
 
@@ -138,6 +167,7 @@ LoRA training also needs a GPU, and `pip install -e ".[lora]"`. The settings are
 
 ```bash
 python -m qualitune.lora.train lora=default seed=13
+python -m qualitune.extract.train silver=<folder with the teacher's answers> seed=13
 python -m qualitune.eval.learning_curve     # the chart above, from the saved runs
 ```
 

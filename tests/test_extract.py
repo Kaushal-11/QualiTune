@@ -2,6 +2,7 @@ import json
 import re
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 import pytest
 from hydra import compose, initialize_config_dir
@@ -83,8 +84,17 @@ def test_answers_and_labels_meet_by_complaint(
     monkeypatch.setattr("sys.argv", argv)
     score.main()
     out = json.loads(capsys.readouterr().out)
-    assert out["m"]["all_four_right"] == 1.0
-    assert out["always the most common"]["failure_mode_match"] == 0.5
+    assert out["scores"]["m"]["all_four_right"] == 1.0
+    assert out["scores"]["always the most common"]["failure_mode_match"] == 0.5
+
+
+def test_comparison_averages_seeds_only() -> None:
+    low, high = np.zeros((50, 4)), np.ones((50, 4))
+    rows = {"base": low, "m_s13": high, "m_s14": low, "m_big_s13": high}
+    got = score.compare(rows, "base", "m")
+    assert got["b"] == ["m_s13", "m_s14"] and got["difference"] == 0.5
+    with pytest.raises(ValueError, match="no answers"):
+        score.compare(rows, "base", "x")
 
 
 @pytest.fixture(scope="module")

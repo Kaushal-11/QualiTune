@@ -1,0 +1,176 @@
+{
+  "split": "dev",
+  "git": "39fd8e9d1766aabfbb6d47950b36635c3e9f9f07-dirty",
+  "scores": {
+    "always the most common": {
+      "n": 100,
+      "valid_json": 1.0,
+      "field_match": 0.4325,
+      "field_match_ci": [
+        0.3925,
+        0.4725
+      ],
+      "all_four_right": 0.0,
+      "component_match": 0.21,
+      "failure_mode_match": 0.39,
+      "operating_condition_match": 0.34,
+      "safety_relevant_match": 0.79,
+      "component_f1": 0.22935779816513763,
+      "safety_balanced": 0.5
+    },
+    "extract_0_6b_s13": {
+      "n": 100,
+      "valid_json": 1.0,
+      "field_match": 0.735,
+      "field_match_ci": [
+        0.6925,
+        0.7775
+      ],
+      "all_four_right": 0.3,
+      "component_match": 0.71,
+      "failure_mode_match": 0.71,
+      "operating_condition_match": 0.69,
+      "safety_relevant_match": 0.83,
+      "component_f1": 0.7787610619469026,
+      "safety_balanced": 0.7875226039783002
+    },
+    "extract_1_7b_s13": {
+      "n": 100,
+      "valid_json": 1.0,
+      "field_match": 0.755,
+      "field_match_ci": [
+        0.7075,
+        0.8
+      ],
+      "all_four_right": 0.36,
+      "component_match": 0.76,
+      "failure_mode_match": 0.71,
+      "operating_condition_match": 0.7,
+      "safety_relevant_match": 0.85,
+      "component_f1": 0.7931034482758621,
+      "safety_balanced": 0.8351416515973478
+    },
+    "extract_1_7b_s14": {
+      "n": 100,
+      "valid_json": 1.0,
+      "field_match": 0.7375,
+      "field_match_ci": [
+        0.6925,
+        0.7825
+      ],
+      "all_four_right": 0.32,
+      "component_match": 0.71,
+      "failure_mode_match": 0.71,
+      "operating_condition_match": 0.68,
+      "safety_relevant_match": 0.85,
+      "component_f1": 0.7619047619047619,
+      "safety_balanced": 0.8351416515973478
+    },
+    "extract_1_7b_s15": {
+      "n": 100,
+      "valid_json": 1.0,
+      "field_match": 0.7375,
+      "field_match_ci": [
+        0.6925,
+        0.78
+      ],
+      "all_four_right": 0.29,
+      "component_match": 0.72,
+      "failure_mode_match": 0.7,
+      "operating_condition_match": 0.7,
+      "safety_relevant_match": 0.83,
+      "component_f1": 0.7685589519650655,
+      "safety_balanced": 0.8050030138637734
+    },
+    "qwen_0_6b": {
+      "n": 100,
+      "valid_json": 0.73,
+      "field_match": 0.255,
+      "field_match_ci": [
+        0.2075,
+        0.305
+      ],
+      "all_four_right": 0.01,
+      "component_match": 0.21,
+      "failure_mode_match": 0.24,
+      "operating_condition_match": 0.26,
+      "safety_relevant_match": 0.31,
+      "component_f1": 0.25742574257425743,
+      "safety_balanced": 0.4059674502712477
+    },
+    "qwen_14b": {
+      "n": 100,
+      "valid_json": 0.95,
+      "field_match": 0.7,
+      "field_match_ci": [
+        0.645,
+        0.7525
+      ],
+      "all_four_right": 0.28,
+      "component_match": 0.71,
+      "failure_mode_match": 0.68,
+      "operating_condition_match": 0.62,
+      "safety_relevant_match": 0.79,
+      "component_f1": 0.7478260869565218,
+      "safety_balanced": 0.7796865581675708
+    },
+    "qwen_1_7b": {
+      "n": 100,
+      "valid_json": 0.71,
+      "field_match": 0.455,
+      "field_match_ci": [
+        0.385,
+        0.5225
+      ],
+      "all_four_right": 0.17,
+      "component_match": 0.48,
+      "failure_mode_match": 0.41,
+      "operating_condition_match": 0.43,
+      "safety_relevant_match": 0.5,
+      "component_f1": 0.582010582010582,
+      "safety_balanced": 0.543701024713683
+    }
+  },
+  "comparisons": [
+    {
+      "a": [
+        "qwen_1_7b"
+      ],
+      "b": [
+        "extract_1_7b_s13",
+        "extract_1_7b_s14",
+        "extract_1_7b_s15"
+      ],
+      "difference": 0.28833333333333333,
+      "low": 0.22,
+      "high": 0.3583333333333333,
+      "p": 0.0002
+    },
+    {
+      "a": [
+        "qwen_0_6b"
+      ],
+      "b": [
+        "extract_0_6b_s13"
+      ],
+      "difference": 0.48,
+      "low": 0.4175,
+      "high": 0.5400624999999991,
+      "p": 0.0002
+    },
+    {
+      "a": [
+        "qwen_14b"
+      ],
+      "b": [
+        "extract_1_7b_s13",
+        "extract_1_7b_s14",
+        "extract_1_7b_s15"
+      ],
+      "difference": 0.04333333333333333,
+      "low": 0.005000000000000001,
+      "high": 0.085,
+      "p": 0.0292
+    }
+  ]
+}
