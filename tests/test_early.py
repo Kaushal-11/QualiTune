@@ -1,10 +1,11 @@
 from datetime import date, timedelta
+from pathlib import Path
 
 import numpy as np
 import polars as pl
 import pytest
 
-from qualitune.early import backtest, trend
+from qualitune.early import backtest, trend, vectors
 
 SPIKE = 40  # month in which the planted defect starts
 
@@ -152,3 +153,30 @@ def test_investigations_take_the_shape_of_recalls() -> None:
     got = backtest.openings(pl.DataFrame(rows, schema=cols, orient="row"))
     assert got["campaign"].to_list() == ["PE18001"] and got["labels"].to_list() == [["brakes"]]
     assert [v["model_year"] for v in got["vehicles"][0]] == [2016, 2017]
+
+
+def test_vectors_keep_their_complaint_and_direction(tmp_path: Path) -> None:
+    class Model:
+        def encode(self, part: list[str], **_: object) -> np.ndarray:
+            vec = np.array([[len(t), t.count("a") + 1, 3.0] for t in part])
+            return vec / np.linalg.norm(vec, axis=1, keepdims=True)
+
+    df = (
+        _complaints()
+        .head(50)
+        .with_columns(
+            text=pl.Series(["a" * (i % 7) + "b" * i for i in range(50)]),
+            recall_notice=pl.Series([i == 4 for i in range(50)]),
+        )
+    )
+    df.write_parquet(tmp_path / "complaints_full.parquet")
+    rows = vectors.texts(tmp_path)
+    assert rows.height == 49 and "4" not in rows["odi_no"]
+    np.save(tmp_path / "m.npy", vectors.run(Model(), rows, chunk=20))
+    rows.select("odi_no").write_parquet(tmp_path / "m_ids.parquet")
+    ids = ["30", "7", "12"]
+    got = vectors.load(tmp_path, "m", ids)
+    exact = Model().encode([df["text"][int(i)] for i in ids])
+    assert np.abs(got - exact).max() < 0.01
+    with pytest.raises(ValueError, match="no vector"):
+        vectors.load(tmp_path, "m", ["4"])
