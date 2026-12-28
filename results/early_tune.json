@@ -4,13 +4,15 @@
     "2018-01",
     "2022-12"
   ],
-  "git": "04a93c64c2ab4d3818f597d8f9b8afcd5ca46c9b-dirty",
+  "git": "6896a79fdc79e4b010b2cb508290979c4f373f0e-dirty",
   "rows": [
     {
       "score": "growth",
       "budget": 5,
       "threshold": 4.412,
       "target": "recall",
+      "alarms": 251,
+      "right": 27,
       "alarms_per_month": 4.18,
       "already_recalled": 49,
       "precision": 0.1076,
@@ -26,13 +28,28 @@
       ],
       "visible_recalls": 244,
       "recalls_warned": 0.0779,
-      "median_lead_days": 254.0
+      "median_lead_days": 254.0,
+      "gain_ci_by_maker_and_component": [
+        0.017,
+        0.114
+      ],
+      "once_per_recall": {
+        "alarms": 246,
+        "right": 22,
+        "gain_over_luck": 0.0427,
+        "gain_over_luck_ci": [
+          0.003,
+          0.0888
+        ]
+      }
     },
     {
       "score": "growth",
       "budget": 5,
       "threshold": 4.412,
       "target": "recall_or_investigation",
+      "alarms": 214,
+      "right": 29,
       "alarms_per_month": 3.57,
       "already_recalled": 86,
       "precision": 0.1355,
@@ -48,13 +65,28 @@
       ],
       "visible_recalls": 296,
       "recalls_warned": 0.0777,
-      "median_lead_days": 221.0
+      "median_lead_days": 221.0,
+      "gain_ci_by_maker_and_component": [
+        0.0161,
+        0.1297
+      ],
+      "once_per_recall": {
+        "alarms": 207,
+        "right": 22,
+        "gain_over_luck": 0.0415,
+        "gain_over_luck_ci": [
+          -0.0009,
+          0.0878
+        ]
+      }
     },
     {
       "score": "volume",
       "budget": 5,
       "threshold": 52.0,
       "target": "recall",
+      "alarms": 259,
+      "right": 15,
       "alarms_per_month": 4.32,
       "already_recalled": 34,
       "precision": 0.0579,
@@ -70,13 +102,28 @@
       ],
       "visible_recalls": 244,
       "recalls_warned": 0.0451,
-      "median_lead_days": 286.0
+      "median_lead_days": 286.0,
+      "gain_ci_by_maker_and_component": [
+        -0.0321,
+        0.0433
+      ],
+      "once_per_recall": {
+        "alarms": 258,
+        "right": 14,
+        "gain_over_luck": -0.0041,
+        "gain_over_luck_ci": [
+          -0.0325,
+          0.0365
+        ]
+      }
     },
     {
       "score": "volume",
       "budget": 5,
       "threshold": 52.0,
       "target": "recall_or_investigation",
+      "alarms": 237,
+      "right": 19,
       "alarms_per_month": 3.95,
       "already_recalled": 56,
       "precision": 0.0802,
@@ -92,13 +139,28 @@
       ],
       "visible_recalls": 296,
       "recalls_warned": 0.0473,
-      "median_lead_days": 240.0
+      "median_lead_days": 240.0,
+      "gain_ci_by_maker_and_component": [
+        -0.0482,
+        0.0694
+      ],
+      "once_per_recall": {
+        "alarms": 232,
+        "right": 14,
+        "gain_over_luck": -0.0172,
+        "gain_over_luck_ci": [
+          -0.0522,
+          0.0296
+        ]
+      }
     },
     {
       "score": "growth",
       "budget": 10,
       "threshold": 3.412,
       "target": "recall",
+      "alarms": 508,
+      "right": 42,
       "alarms_per_month": 8.47,
       "already_recalled": 80,
       "precision": 0.0827,
@@ -114,13 +176,28 @@
       ],
       "visible_recalls": 244,
       "recalls_warned": 0.1189,
-      "median_lead_days": 169.0
+      "median_lead_days": 169.0,
+      "gain_ci_by_maker_and_component": [
+        0.0119,
+        0.0737
+      ],
+      "once_per_recall": {
+        "alarms": 498,
+        "right": 32,
+        "gain_over_luck": 0.0224,
+        "gain_over_luck_ci": [
+          -0.0005,
+          0.0491
+        ]
+      }
     },
     {
       "score": "growth",
       "budget": 10,
       "threshold": 3.412,
       "target": "recall_or_investigation",
+      "alarms": 460,
+      "right": 52,
       "alarms_per_month": 7.67,
       "already_recalled": 128,
       "precision": 0.113,
@@ -136,13 +213,28 @@
       ],
       "visible_recalls": 296,
       "recalls_warned": 0.125,
-      "median_lead_days": 169.0
+      "median_lead_days": 169.0,
+      "gain_ci_by_maker_and_component": [
+        0.0205,
+        0.0934
+      ],
+      "once_per_recall": {
+        "alarms": 446,
+        "right": 38,
+        "gain_over_luck": 0.027,
+        "gain_over_luck_ci": [
+          0.0016,
+          0.0569
+        ]
+      }
     },
     {
       "score": "volume",
       "budget": 10,
       "threshold": 34.0,
       "target": "recall",
+      "alarms": 519,
+      "right": 30,
       "alarms_per_month": 8.65,
       "already_recalled": 53,
       "precision": 0.0578,
@@ -158,13 +250,28 @@
       ],
       "visible_recalls": 244,
       "recalls_warned": 0.0861,
-      "median_lead_days": 235.0
+      "median_lead_days": 235.0,
+      "gain_ci_by_maker_and_component": [
+        -0.017,
+        0.0375
+      ],
+      "once_per_recall": {
+        "alarms": 512,
+        "right": 23,
+        "gain_over_luck": -0.0053,
+        "gain_over_luck_ci": [
+          -0.0244,
+          0.0166
+        ]
+      }
     },
     {
       "score": "volume",
       "budget": 10,
       "threshold": 34.0,
       "target": "recall_or_investigation",
+      "alarms": 481,
+      "right": 40,
       "alarms_per_month": 8.02,
       "already_recalled": 91,
       "precision": 0.0832,
@@ -180,13 +287,28 @@
       ],
       "visible_recalls": 296,
       "recalls_warned": 0.0878,
-      "median_lead_days": 162.5
+      "median_lead_days": 162.5,
+      "gain_ci_by_maker_and_component": [
+        -0.0185,
+        0.0587
+      ],
+      "once_per_recall": {
+        "alarms": 470,
+        "right": 29,
+        "gain_over_luck": -0.0054,
+        "gain_over_luck_ci": [
+          -0.0276,
+          0.0226
+        ]
+      }
     },
     {
       "score": "growth",
       "budget": 20,
       "threshold": 2.689,
       "target": "recall",
+      "alarms": 1082,
+      "right": 64,
       "alarms_per_month": 18.03,
       "already_recalled": 118,
       "precision": 0.0591,
@@ -202,13 +324,28 @@
       ],
       "visible_recalls": 244,
       "recalls_warned": 0.1762,
-      "median_lead_days": 197.0
+      "median_lead_days": 197.0,
+      "gain_ci_by_maker_and_component": [
+        0.0058,
+        0.0428
+      ],
+      "once_per_recall": {
+        "alarms": 1066,
+        "right": 48,
+        "gain_over_luck": 0.0087,
+        "gain_over_luck_ci": [
+          -0.0043,
+          0.0224
+        ]
+      }
     },
     {
       "score": "growth",
       "budget": 20,
       "threshold": 2.689,
       "target": "recall_or_investigation",
+      "alarms": 1023,
+      "right": 80,
       "alarms_per_month": 17.05,
       "already_recalled": 177,
       "precision": 0.0782,
@@ -224,13 +361,28 @@
       ],
       "visible_recalls": 296,
       "recalls_warned": 0.1824,
-      "median_lead_days": 194.0
+      "median_lead_days": 194.0,
+      "gain_ci_by_maker_and_component": [
+        0.007,
+        0.0493
+      ],
+      "once_per_recall": {
+        "alarms": 999,
+        "right": 56,
+        "gain_over_luck": 0.0047,
+        "gain_over_luck_ci": [
+          -0.0095,
+          0.0202
+        ]
+      }
     },
     {
       "score": "volume",
       "budget": 20,
       "threshold": 21.0,
       "target": "recall",
+      "alarms": 1032,
+      "right": 41,
       "alarms_per_month": 17.2,
       "already_recalled": 99,
       "precision": 0.0397,
@@ -246,13 +398,28 @@
       ],
       "visible_recalls": 244,
       "recalls_warned": 0.1148,
-      "median_lead_days": 195.5
+      "median_lead_days": 195.5,
+      "gain_ci_by_maker_and_component": [
+        -0.0209,
+        0.0129
+      ],
+      "once_per_recall": {
+        "alarms": 1021,
+        "right": 30,
+        "gain_over_luck": -0.0155,
+        "gain_over_luck_ci": [
+          -0.0268,
+          -0.0034
+        ]
+      }
     },
     {
       "score": "volume",
       "budget": 20,
       "threshold": 21.0,
       "target": "recall_or_investigation",
+      "alarms": 973,
+      "right": 65,
       "alarms_per_month": 16.22,
       "already_recalled": 158,
       "precision": 0.0668,
@@ -268,13 +435,28 @@
       ],
       "visible_recalls": 296,
       "recalls_warned": 0.1419,
-      "median_lead_days": 188.5
+      "median_lead_days": 188.5,
+      "gain_ci_by_maker_and_component": [
+        -0.018,
+        0.0244
+      ],
+      "once_per_recall": {
+        "alarms": 954,
+        "right": 46,
+        "gain_over_luck": -0.0174,
+        "gain_over_luck_ci": [
+          -0.0302,
+          -0.0023
+        ]
+      }
     },
     {
       "score": "growth",
       "budget": 40,
       "threshold": 1.895,
       "target": "recall",
+      "alarms": 2239,
+      "right": 94,
       "alarms_per_month": 37.32,
       "already_recalled": 161,
       "precision": 0.042,
@@ -290,13 +472,28 @@
       ],
       "visible_recalls": 244,
       "recalls_warned": 0.2459,
-      "median_lead_days": 178.0
+      "median_lead_days": 178.0,
+      "gain_ci_by_maker_and_component": [
+        -0.0014,
+        0.0201
+      ],
+      "once_per_recall": {
+        "alarms": 2215,
+        "right": 70,
+        "gain_over_luck": -0.0015,
+        "gain_over_luck_ci": [
+          -0.009,
+          0.0066
+        ]
+      }
     },
     {
       "score": "growth",
       "budget": 40,
       "threshold": 1.895,
       "target": "recall_or_investigation",
+      "alarms": 2164,
+      "right": 121,
       "alarms_per_month": 36.07,
       "already_recalled": 236,
       "precision": 0.0559,
@@ -312,13 +509,28 @@
       ],
       "visible_recalls": 296,
       "recalls_warned": 0.2635,
-      "median_lead_days": 178.0
+      "median_lead_days": 178.0,
+      "gain_ci_by_maker_and_component": [
+        -0.004,
+        0.0217
+      ],
+      "once_per_recall": {
+        "alarms": 2131,
+        "right": 88,
+        "gain_over_luck": -0.0061,
+        "gain_over_luck_ci": [
+          -0.015,
+          0.0028
+        ]
+      }
     },
     {
       "score": "volume",
       "budget": 40,
       "threshold": 12.0,
       "target": "recall",
+      "alarms": 2068,
+      "right": 84,
       "alarms_per_month": 34.47,
       "already_recalled": 142,
       "precision": 0.0406,
@@ -334,13 +546,28 @@
       ],
       "visible_recalls": 244,
       "recalls_warned": 0.2459,
-      "median_lead_days": 214.5
+      "median_lead_days": 214.5,
+      "gain_ci_by_maker_and_component": [
+        -0.007,
+        0.0144
+      ],
+      "once_per_recall": {
+        "alarms": 2043,
+        "right": 59,
+        "gain_over_luck": -0.0084,
+        "gain_over_luck_ci": [
+          -0.0159,
+          -0.0003
+        ]
+      }
     },
     {
       "score": "volume",
       "budget": 40,
       "threshold": 12.0,
       "target": "recall_or_investigation",
+      "alarms": 1997,
+      "right": 118,
       "alarms_per_month": 33.28,
       "already_recalled": 213,
       "precision": 0.0591,
@@ -356,7 +583,20 @@
       ],
       "visible_recalls": 296,
       "recalls_warned": 0.2601,
-      "median_lead_days": 186.0
+      "median_lead_days": 186.0,
+      "gain_ci_by_maker_and_component": [
+        -0.0081,
+        0.0197
+      ],
+      "once_per_recall": {
+        "alarms": 1954,
+        "right": 75,
+        "gain_over_luck": -0.0156,
+        "gain_over_luck_ci": [
+          -0.0241,
+          -0.0055
+        ]
+      }
     }
   ]
 }

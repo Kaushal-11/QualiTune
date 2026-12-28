@@ -9,6 +9,7 @@ QualiTune works on public NHTSA owner complaints and safety recalls. It covers c
 - [Finding the recall](#finding-the-recall) that fits a complaint: done on validation data.
 - [Naming the faulty component](#component-classification): done on validation data.
 - [Extracting facts](#fact-extraction) as JSON: final result on hand-labelled test complaints.
+- [Early warning](#early-warning) of recalls: final result on alarms from 2024 and 2025.
 
 ### Finding the recall
 
@@ -127,6 +128,32 @@ Training adds 31.3 points to the 1.7B model (95% interval 26.3 to 36.3, paired b
 - **The speeds are not fully comparable.** Trained models use a shorter prompt, and the teacher ran in smaller batches.
 - **One person made the labels,** in one pass, so some of the remaining errors may be a matter of judgment.
 
+### Early warning
+
+**Task:** raise an alarm for a vehicle model and component before a recall is issued, using only complaints received so far.
+
+Each month, the complaints of the last three months are compared with the twelve months before. An alarm is right when, within a year, a recall follows for the same model and component, covering the model years of at least half of the complaints. "By luck" is how often random model-component pairs with as many complaints are right.
+
+Final test on alarms from January 2024 to November 2025. The method and its thresholds were [fixed](docs/preregistration.md) on 2018-2022.
+
+| Alarms a month | Right | By luck | Gain (95% interval) | Gain, each recall credited once | Rule "most complaints" |
+|---|---|---|---|---|---|
+| **5** (planned test) | **14.9%** (17 of 114) | 5.7% | **+9.2 points** (2.9 to 15.8) | +5.4 (-0.6 to 12.2) | 12.6% |
+| 10 | 13.3% (31 of 234) | 4.7% | +8.5 points (4.3 to 13.2) | +5.5 (1.5 to 10.2) | 7.5% |
+| 20 | 8.3% | 4.3% | +4.1 points (1.6 to 6.7) | +2.1 (-0.3 to 4.8) | 6.6% |
+
+**Growth in complaints does come before recalls more often than luck, but it is a weak signal.** Most alarms are not followed by a recall, and at 5 alarms a month only 7 of 97 recalls that had enough earlier complaints got a warning.
+
+Examples: engine complaints about the Chevrolet Silverado 1500 went from 38 to 160 in three months, 82 days before the recall of its 6.2L V8. Seat belt complaints about the Hyundai Palisade went from 12 to 51, 222 days before the recall.
+
+#### What to keep in mind
+
+- **One recall makes up 6 of the 17 right alarms:** that GM engine is used in six models. The planned interval treats them as independent and is too narrow. With whole maker-component groups it is 1.1 to 18.4 points. With each recall credited once, the gain at 5 alarms a month is no longer certain. These checks were added after the test.
+- **With investigations counted as well,** 12.8% of the alarms are right against 6.2% by luck (gain 0.3 to 13.1 points).
+- **Sentence vectors did not help.** Counting only complaints with a similar text, with the fine-tuned or the untuned model, did not beat plain counts on 2018-2022, so the simpler method was kept.
+- **Some warnings are very late.** Three of the 17 came 5 to 11 days before the recall. News reports and investigations can also set off complaints.
+- **A recall for the same component may concern another fault.** The comparison with luck allows for this.
+
 ## Status
 
 | Part | State |
@@ -137,7 +164,7 @@ Training adds 31.3 points to the 1.7B model (95% interval 26.3 to 36.3, paired b
 | Embedding fine-tuning: 9 runs, compression, combination with recall age | Done on validation |
 | LoRA adapters for Qwen3, classification: 11 trained settings and seeds, then all the data | Done on validation |
 | LoRA adapters for Qwen3, extraction: 14B teacher, 1.7B and 0.6B students | Done on test |
-| Early warning | In progress |
+| Early warning: complaint growth against text similarity, backtest | Done on test |
 | Demo and the other final test-set scores | Planned |
 
 ## Setup
@@ -171,9 +198,11 @@ python -m qualitune.extract.train silver=<folder with the teacher's answers> see
 python -m qualitune.eval.learning_curve     # the chart above, from the saved runs
 ```
 
-Combining a trained model with recall age runs on a CPU:
+These run on a CPU. The last one combines a trained model with recall age:
 
 ```bash
+python -m qualitune.early.backtest                 # early warning, 2018-2022
+python -m qualitune.early.backtest --period test   # early warning, final test
 python -m qualitune.embed.fuse --data data/processed --model tuned=outputs/models/emb_default_s13/model
 ```
 

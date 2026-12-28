@@ -215,3 +215,16 @@ def test_text_growth_equals_counts_when_all_texts_agree_and_never_sees_the_futur
     assert np.allclose(whole[:, 14:], trend.growth(counts.n)[:, 14:].clip(0))  # never negative
     _, early = score(events.filter(pl.col("month") <= 41), 42)
     assert np.allclose(early[:, 41], whole[:, 41])
+
+
+def test_strict_check_credits_a_recall_once() -> None:
+    month = SPIKE + 2
+    recall = _recall("A", trend.month_end(month) + timedelta(100), "FOCUS", 2016)
+    recall["labels"] = ["brakes", "engine"]
+    recall["vehicles"] = [{"make": "FORD", "model": "FOCUS", "model_year": y} for y in (2012, 2016)]
+    counts, out, brakes = _outcomes(recall)
+    engine = counts.cells.filter(model="FOCUS", label="engine")["cell"].item()
+    seats = counts.cells.filter(model="FOCUS", label="seats")["cell"].item()
+    got = backtest.evaluate(out, [(brakes, month), (engine, month), (seats, month)], 15, 59)
+    assert (got["alarms"], got["right"]) == (3, 2)
+    assert (got["once_per_recall"]["alarms"], got["once_per_recall"]["right"]) == (2, 1)

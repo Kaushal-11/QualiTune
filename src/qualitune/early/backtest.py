@@ -87,6 +87,7 @@ class Outcomes:
         )
         n = np.zeros((self.pairs.height, months))
         n[covered["pair"].to_numpy(), covered["month"].to_numpy()] = covered["len"].to_numpy()
+        self.cells = counts.cells
         self.cell = self.pairs["cell"].to_numpy()
         self.campaign = self.pairs["campaign"].to_numpy()
         self.recent = trend.window(counts.n, trend.RECENT)
@@ -151,6 +152,41 @@ def interval(values: Float, cells: npt.NDArray[np.int64], reps: int = 2000) -> l
     return [round(float(low), 4), round(float(high), 4)]
 
 
+def strict(outcomes: Outcomes, new: list[Alarm], first: int, last: int) -> dict[str, Any]:
+    """Two checks for defects that hit several models of one maker at the same time.
+
+    The first draws whole maker-component groups for the interval. The second also credits every
+    recall only once: later alarms for a recall that already had one are left out. It is severe,
+    because repeated wrong alarms stay in.
+    """
+    group = outcomes.cells.select(pl.concat_str("make", "label", separator="|").rank("dense"))
+    group_of = group.to_series().to_numpy().astype(np.int64)
+
+    def gain(chosen: list[Alarm]) -> tuple[Float, list[float]]:
+        right = np.array([outcomes.right[a] for a in chosen], dtype=np.float64)
+        diff = right - outcomes.luck(chosen, first, last)
+        return diff, interval(diff, np.array([group_of[c] for c, _ in chosen]))
+
+    credited: set[str] = set()
+    once = []
+    for alarm in sorted(new, key=lambda a: (a[1], a[0])):
+        pairs = np.flatnonzero(outcomes.cell == alarm[0])
+        names = {str(outcomes.campaign[p]) for p in pairs if outcomes.match[p, alarm[1]]}
+        if not names & credited:
+            credited |= names
+            once.append(alarm)
+    diff, wide = gain(once)
+    return {
+        "gain_ci_by_maker_and_component": gain(new)[1],
+        "once_per_recall": {
+            "alarms": len(once),
+            "right": int(sum(outcomes.right[a] for a in once)),
+            "gain_over_luck": round(float(diff.mean()), 4),
+            "gain_over_luck_ci": wide,
+        },
+    }
+
+
 def evaluate(outcomes: Outcomes, found: list[Alarm], first: int, last: int) -> dict[str, Any]:
     new = [a for a in found if not outcomes.known[a]]
     right = np.array([outcomes.right[a] for a in new], dtype=np.float64)
@@ -158,6 +194,8 @@ def evaluate(outcomes: Outcomes, found: list[Alarm], first: int, last: int) -> d
     leads, visible = outcomes.leads(new), outcomes.visible(first, last)
     seen = [leads[c] for c in visible if c in leads]
     return {
+        "alarms": len(new),
+        "right": int(right.sum()),
         "alarms_per_month": round(len(new) / (last - first + 1), 2),
         "already_recalled": len(found) - len(new),
         "precision": round(float(right.mean()), 4),
@@ -168,6 +206,7 @@ def evaluate(outcomes: Outcomes, found: list[Alarm], first: int, last: int) -> d
         "visible_recalls": len(visible),
         "recalls_warned": round(len(seen) / max(1, len(visible)), 4),
         "median_lead_days": float(np.median(seen)) if seen else None,
+        **strict(outcomes, new, first, last),
     }
 
 
