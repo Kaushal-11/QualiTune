@@ -1,6 +1,7 @@
 """Do alarms come before recalls more often than luck would give?
 
-python -m qualitune.early.backtest
+python -m qualitune.early.backtest                 # 2018-2022, to choose the method
+python -m qualitune.early.backtest --period test   # 2024 onwards, once, with those thresholds
 
 An alarm is right when, within a year after it, a recall is issued for the same model and
 component that covers the model years of at least half of the alarm's complaints. An alarm for a
@@ -20,8 +21,9 @@ import polars as pl
 
 from qualitune.data.taxonomy import add_labels
 from qualitune.early import trend
-from qualitune.early.trend import CELL
+from qualitune.early.trend import CELL, Float
 from qualitune.embed.fuse import same_name
+from qualitune.eval.record import git_hash
 
 HORIZON = 365  # days
 VISIBLE = 5  # complaints in the year before a recall that make it possible to see it coming
@@ -129,20 +131,20 @@ class Outcomes:
                     out[name] = max(out.get(name, 0), int(self.lead[pair, month]))
         return out
 
-    def luck(self, found: list[Alarm], first: int, last: int) -> float:
-        """How often random cell-months with as many recent complaints as the alarms are right."""
+    def luck(self, found: list[Alarm], first: int, last: int) -> Float:
+        """Per alarm, how often random cell-months with as many recent complaints are right."""
         size = np.floor(2 * np.log2(np.maximum(self.recent, 1))).astype(int)
         inside = np.zeros(self.recent.shape, dtype=bool)
         inside[:, first : last + 1] = True
         inside &= (self.recent >= VISIBLE) & ~self.known
         rates = {s: self.right[inside & (size == s)].mean() for s in np.unique(size[inside])}
-        return float(np.mean([rates[size[a]] for a in found]))
+        return np.array([rates[size[a]] for a in found], dtype=np.float64)
 
 
-def interval(right: Bool, cells: npt.NDArray[np.int64], reps: int = 2000) -> list[float]:
-    """95% interval of the share of right alarms. Whole cells are drawn, as their alarms repeat."""
+def interval(values: Float, cells: npt.NDArray[np.int64], reps: int = 2000) -> list[float]:
+    """95% interval of the mean over alarms. Whole cells are drawn, as their alarms repeat."""
     names, which = np.unique(cells, return_inverse=True)
-    good = np.bincount(which, right.astype(float))
+    good = np.bincount(which, values)
     total = np.bincount(which)
     draw = np.random.default_rng(0).integers(0, len(names), (reps, len(names)))
     low, high = np.quantile(good[draw].sum(1) / total[draw].sum(1), [0.025, 0.975])
@@ -151,15 +153,18 @@ def interval(right: Bool, cells: npt.NDArray[np.int64], reps: int = 2000) -> lis
 
 def evaluate(outcomes: Outcomes, found: list[Alarm], first: int, last: int) -> dict[str, Any]:
     new = [a for a in found if not outcomes.known[a]]
-    right = np.array([outcomes.right[a] for a in new], dtype=bool)
+    right = np.array([outcomes.right[a] for a in new], dtype=np.float64)
+    luck, cells = outcomes.luck(new, first, last), np.array([c for c, _ in new])
     leads, visible = outcomes.leads(new), outcomes.visible(first, last)
     seen = [leads[c] for c in visible if c in leads]
     return {
         "alarms_per_month": round(len(new) / (last - first + 1), 2),
         "already_recalled": len(found) - len(new),
         "precision": round(float(right.mean()), 4),
-        "precision_ci": interval(right, np.array([c for c, _ in new])),
-        "precision_by_luck": round(outcomes.luck(new, first, last), 4),
+        "precision_ci": interval(right, cells),
+        "precision_by_luck": round(float(luck.mean()), 4),
+        "gain_over_luck": round(float((right - luck).mean()), 4),
+        "gain_over_luck_ci": interval(right - luck, cells),
         "visible_recalls": len(visible),
         "recalls_warned": round(len(seen) / max(1, len(visible)), 4),
         "median_lead_days": float(np.median(seen)) if seen else None,
@@ -198,20 +203,27 @@ def prepare(data: Path) -> tuple[trend.Counts, dict[str, Outcomes]]:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--data", type=Path, default=Path("data/processed"))
+    p.add_argument("--period", choices=list(PERIODS), default="tune")
+    p.add_argument("--save", type=Path)
     p.add_argument("--budgets", type=float, nargs="+", default=[5, 10, 20, 40])
     args = p.parse_args()
     counts, outcomes = prepare(args.data)
-    first, last = map(month_of, PERIODS["tune"])
+    tune, period = (tuple(map(month_of, PERIODS[k])) for k in ("tune", args.period))
+    rows = []
     recent = trend.window(counts.n, trend.RECENT)
     for budget in args.budgets:
         for name, score in trend.SCORES.items():
             s = score(counts.n)
-            limit = trend.threshold_for(s, recent, budget, first, last)
-            found = trend.alarms(s, recent, limit, first, last)
+            limit = trend.threshold_for(s, recent, budget, *tune)
+            found = trend.alarms(s, recent, limit, *period)
             for target, truth in outcomes.items():
                 out = {"score": name, "budget": budget, "threshold": round(limit, 3)}
-                out |= {"target": target} | evaluate(truth, found, first, last)
+                out |= {"target": target} | evaluate(truth, found, *period)
+                rows.append(out)
                 print(json.dumps(out), flush=True)
+    if args.save:
+        saved = {"period": args.period, "months": PERIODS[args.period], "git": git_hash()}
+        args.save.write_text(json.dumps(saved | {"rows": rows}, indent=2) + "\n")
 
 
 if __name__ == "__main__":

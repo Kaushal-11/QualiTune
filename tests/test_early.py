@@ -5,7 +5,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from qualitune.early import backtest, trend, vectors
+from qualitune.early import backtest, similar, trend, vectors
 
 SPIKE = 40  # month in which the planted defect starts
 
@@ -180,3 +180,38 @@ def test_vectors_keep_their_complaint_and_direction(tmp_path: Path) -> None:
     assert np.abs(got - exact).max() < 0.01
     with pytest.raises(ValueError, match="no vector"):
         vectors.load(tmp_path, "m", ["4"])
+
+
+def test_neighbours_match_a_direct_count() -> None:
+    rng = np.random.default_rng(0)
+    events = _complaints().sample(400, seed=1).pipe(trend.events)
+    vec = rng.normal(size=(events.height, 4)).astype(np.float32)
+    vec /= np.linalg.norm(vec, axis=1, keepdims=True)
+    groups = similar.by_cell(events)
+    limits = similar.cutoffs(vec, groups, [0.5, 0.9], pairs=5000)
+    near = similar.neighbours(vec, groups, limits)
+    cells, month = events.select(trend.CELL).rows(), events["month"].to_numpy()
+    for i in range(0, events.height, 23):
+        for k, limit in enumerate(limits):
+            for column in range(near.shape[2]):
+                then = month[i] - similar.SPAN + column
+                by_hand = sum(
+                    cells[j] == cells[i] and month[j] == then and vec[i] @ vec[j] >= limit
+                    for j in range(events.height)
+                )
+                assert near[k, i, column] == by_hand
+
+
+def test_text_growth_equals_counts_when_all_texts_agree_and_never_sees_the_future() -> None:
+    events = trend.events(_complaints())
+
+    def score(rows: pl.DataFrame, months: int) -> tuple[trend.Counts, np.ndarray]:
+        counts = trend.count(rows, months)
+        same = np.ones((rows.height, 1), dtype=np.float32)
+        near = similar.neighbours(same, similar.by_cell(rows), np.array([0.5]))
+        return counts, similar.growth(near[0], rows, counts)
+
+    counts, whole = score(events, 60)
+    assert np.allclose(whole[:, 14:], trend.growth(counts.n)[:, 14:].clip(0))  # never negative
+    _, early = score(events.filter(pl.col("month") <= 41), 42)
+    assert np.allclose(early[:, 41], whole[:, 41])
