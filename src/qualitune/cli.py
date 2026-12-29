@@ -27,6 +27,10 @@ def run_stage(stage: str, d: DictConfig) -> dict[str, Any]:
         from qualitune.baselines import run
 
         return run.recall_search(processed, results, d.seed)
+    if stage == "final":
+        from qualitune.baselines import run
+
+        return run.final(processed, results, d.seed)
     if stage == "gold":
         from qualitune.label import sample
 

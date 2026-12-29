@@ -126,20 +126,24 @@ def main() -> None:
     p.add_argument("--data", type=Path, required=True)
     p.add_argument("--out", type=Path, default=Path("results"))
     p.add_argument("--split", default="val")
+    p.add_argument("--prompt-from", help="base model whose query prompt applies to a tuned model")
     p.add_argument("--device", default=None)
     args = p.parse_args()
 
+    prompt = QUERY_PROMPTS.get(args.prompt_from or args.model)
+    if prompt is None:
+        raise ValueError(f"no query prompt is known for {args.model}: give --prompt-from")
     model = SentenceTransformer(args.model, device=args.device)
     model.max_seq_length = min(model.max_seq_length or 512, 512)
-    name = f"ret_{args.model.split('/')[-1]}_{args.split}"
+    name = f"ret_{Path(args.model).name}_{args.split}"
     out = score_model(
         model,
         name,
-        QUERY_PROMPTS.get(args.model, ""),
+        prompt,
         pl.read_parquet(args.data / "recalls.parquet"),
         pl.read_parquet(args.data / "pairs.parquet"),
         args.out,
-        config={"model": args.model, "split": args.split},
+        config={"model": args.model, "split": args.split, "prompt": prompt},
         split=args.split,
     )
     print(name, out)

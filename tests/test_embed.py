@@ -228,7 +228,10 @@ def test_command_line_steps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
         module.main()  # type: ignore[attr-defined]
 
     data = ("--data", tmp_path)
-    call(dense_eval, "--model", tiny.as_posix(), *data, "--out", tmp_path, "--device", "cpu")
+    scored = ("--model", tiny.as_posix(), *data, "--out", tmp_path, "--device", "cpu")
+    with pytest.raises(ValueError, match="no query prompt"):  # a tuned model must name its base
+        call(dense_eval, *scored)
+    call(dense_eval, *scored, "--prompt-from", "BAAI/bge-m3")
     call(mine, "--model", tiny, "--reranker", scorer, "--margin", -1, *data, "--out", negatives)
     call(compress, "--model", tiny, "--prompt-from", "none", "--name", "t", *data,
          "--out", tmp_path, "--dims", 32, 16)  # fmt: skip

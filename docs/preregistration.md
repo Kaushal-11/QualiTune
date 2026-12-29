@@ -16,6 +16,13 @@ Changes after the first test-set run are listed at the bottom with a reason.
   - **Test:** alarms from January 2024 to November 2025, so that every alarm has a full year to be followed by a recall.
   - **Primary measure:** share of alarms followed within a year by a matching recall, minus the share for random model-component pairs with as many recent complaints. The method works if the 95% interval of this gain lies above zero.
   - **Secondary:** the same with investigations counted, the alarms of the `volume` rule, budgets of 10, 20 and 40 a month, the share of recalls that got a warning, and the lead time.
+- **Details of the final run, fixed before any test score of recall search or classification** (`eval/final.py`):
+  - **Recall search has no hand-made gold queries.** They were planned as the primary set and were never labelled. The primary set is therefore the complaints that cite their recall by number, with the number masked. These owners already know about a recall, so they may write differently from others.
+  - **Comparison (1):** the default fine-tuned bge-small, averaged over seeds 13, 14 and 15, against Qwen3-Embedding-0.6B, the best untuned retriever on validation. nDCG@10, text only, cited complaints.
+  - **Comparison (2):** Qwen3-1.7B with LoRA rank 16 against DeBERTa-v3-base, both trained on all 107,379 training complaints with seeds 13 and 14. Micro F1 on the test split, with the two seeds pooled. Each run keeps its own validation threshold. DeBERTa uses usual settings (learning rate 2e-5, two epochs) and was not tuned, while the LoRA settings were compared on validation, so a small lead of LoRA would not mean much.
+  - **Comparison (3)** is the extraction comparison above, which is already done.
+  - **With the vehicle known,** the bar is the lookup of the most recent recall among recalls already issued, with the same wider vehicle match as the model. It replaces `metadata_only`, which could see future recalls. Weights and penalties are chosen again on 2020-2022 complaints, as before.
+  - **Secondary:** TF-IDF, BMW and MINI (held out of all training), complaints received after the release of Qwen3, and scores by year.
 
 ## Hypotheses
 

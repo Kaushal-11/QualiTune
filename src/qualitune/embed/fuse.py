@@ -130,14 +130,14 @@ def fuse(
 
 
 def query_sets(
-    complaints: pl.DataFrame, recalls: pl.DataFrame, *, limit: int = 1000
+    complaints: pl.DataFrame, recalls: pl.DataFrame, *, limit: int = 1000, split: str = "val"
 ) -> dict[str, dict[str, pl.DataFrame]]:
-    """Tuning and validation queries, all cited, for two settings.
+    """Tuning queries and those of `split`, all cited, for two settings.
 
     same_year: complaint and recall from the same year, as in the main validation set. No tuned
                model has seen these recalls, but the right one is always recent.
     any_age:   the recall may be older, as in real use. A tuned model may have trained on it,
-               though never on these 2023 complaints.
+               though never on these complaints.
     """
     issued = recalls.select("campaign", pl.col("report_date").dt.year().alias("issued"))
     texts = complaints.select("odi_no", "text", "model", "model_year", "received_date")
@@ -148,11 +148,11 @@ def query_sets(
     return {
         "same_year": {
             "tune": eval_queries(same.filter(year >= 2020), "train", "cited", 13, limit=limit),
-            "val": eval_queries(same, "val", "cited", 13),
+            split: eval_queries(same, split, "cited", 13),
         },
         "any_age": {
             "tune": eval_queries(pairs.filter(year == 2022), "train", "cited", 13, limit=limit),
-            "val": eval_queries(pairs, "val", "cited", 13, limit=limit),
+            split: eval_queries(pairs, split, "cited", 13, limit=limit),
         },
     }
 
@@ -164,6 +164,7 @@ def main() -> None:
     p.add_argument("--data", type=Path, required=True)
     p.add_argument("--model", action="append", default=[], help="name=path of a tuned model")
     p.add_argument("--out", type=Path, default=Path("results"))
+    p.add_argument("--split", choices=["val", "test", "heldout_make"], default="val")
     args = p.parse_args()
 
     recalls = pl.read_parquet(args.data / "recalls.parquet")
@@ -171,7 +172,7 @@ def main() -> None:
     complaints = pl.read_parquet(args.data / "complaints_full.parquet").filter(
         pl.col("duplicate_of").is_null() & ~pl.col("recall_notice")
     )
-    settings = query_sets(complaints, recalls)
+    settings = query_sets(complaints, recalls, split=args.split)
     ids, texts = recalls["campaign"].to_list(), document_text(recalls)
     queries = {(s, part): q for s, parts in settings.items() for part, q in parts.items()}
     found = {key: past_candidates(q, recalls) for key, q in queries.items()}
@@ -233,7 +234,7 @@ def main() -> None:
         sims[name] = embed(path, SPREAD_QUERIES)
     frames = []
     for s in settings:
-        key = (s, "val")
+        key = (s, args.split)
         base = sims["base"][key]
         age_only = float("inf")
         runs = {
@@ -254,8 +255,9 @@ def main() -> None:
             labels = {"system": pl.lit(name), "tier": pl.lit(s)}
             frames.append(queries[key].select("odi_no", **labels).with_columns(**per_query))
             print(s, name, out[s][name]["ndcg@10"], flush=True)
-    save_queries("fuse_val", pl.concat(frames), args.out)
-    save_run("fuse_val", out, {"split": "val", "models": args.model}, args.out)
+    name = f"fuse_{args.split}"
+    save_queries(name, pl.concat(frames), args.out)
+    save_run(name, out, {"split": args.split, "models": args.model}, args.out)
 
 
 if __name__ == "__main__":
