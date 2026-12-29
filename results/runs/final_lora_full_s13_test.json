@@ -1,0 +1,50 @@
+{
+  "name": "final_lora_full_s13_test",
+  "git": "26bfc8defd642f7e0f4af00d49052ec2f142a290",
+  "data": {
+    "complaints": "ecbe9daaa8a113a0557dd8e4dccc82cc3af78adf282f0c0060f7c34fde1da1fd",
+    "recalls": "ccdef139887d1d2db7d14df0674e0d86bff64cc3cd89c1b74675dbc4eba62e0a",
+    "pairs": "0be631ec093750298fa599522bb131424f5ef440835b5288036691673df0b89c"
+  },
+  "config": {
+    "run": "lora_full_s13",
+    "model": "Qwen/Qwen3-1.7B",
+    "threshold_from": "val",
+    "split": "test"
+  },
+  "metrics": {
+    "samples_per_second": 10.51,
+    "n_eval": 47430,
+    "threshold": 0.375,
+    "micro_f1": 0.7605235341665112,
+    "micro_f1_ci": [
+      0.7575132450817921,
+      0.7631935858101904
+    ],
+    "macro_f1": 0.6912697286600006,
+    "ece_predicted_labels": 0.005412096215942023,
+    "per_class_f1": {
+      "air_bags": 0.8358,
+      "back_over_prevention": 0.6533,
+      "brakes": 0.8183,
+      "collision_avoidance": 0.7169,
+      "electrical": 0.7098,
+      "engine": 0.8432,
+      "exterior_lighting": 0.7969,
+      "fuel_propulsion": 0.6343,
+      "lane_departure": 0.5706,
+      "latches_locks": 0.6727,
+      "power_train": 0.7663,
+      "seat_belts": 0.8507,
+      "seats": 0.7724,
+      "speed_control": 0.3496,
+      "stability_traction": 0.1085,
+      "steering": 0.8487,
+      "structure": 0.7709,
+      "suspension": 0.7356,
+      "tires": 0.8284,
+      "visibility": 0.7879,
+      "wheels": 0.446
+    }
+  }
+}

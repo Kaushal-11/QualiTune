@@ -34,3 +34,4 @@ Changes after the first test-set run are listed at the bottom with a reason.
 ## Changes
 
 - **Early warning, after the test run:** the planned interval treats every model-component pair as independent. On the test, 6 of the 17 right alarms came from one recall (25V274, a GM engine used in six models), so that interval is too narrow. Two stricter checks were added and are reported next to the planned result: intervals over whole maker-component groups, and crediting every recall only once. The method, the threshold and the test period did not change.
+- **Recall search, after the test run:** the planned interval draws single complaints, but many complaints cite the same recall. Intervals that draw whole recalls are wider (0.049 to 0.098 instead of 0.061 to 0.085 for comparison (1)), and the README reports those. The scores and the outcome of the comparison did not change.

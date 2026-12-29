@@ -4,82 +4,98 @@ How much do LoRA adapters and fine-tuned embedding models help on real automotiv
 
 QualiTune works on public NHTSA owner complaints and safety recalls. It covers component classification, structured extraction, complaint-to-recall retrieval and early warning of emerging defects.
 
-## Results so far
+## Results
 
-- [Finding the recall](#finding-the-recall) that fits a complaint: done on validation data.
-- [Naming the faulty component](#component-classification): done on validation data.
-- [Extracting facts](#fact-extraction) as JSON: final result on hand-labelled test complaints.
-- [Early warning](#early-warning) of recalls: final result on alarms from 2024 and 2025.
+All scores in this table are final: the models and the comparisons were [fixed](docs/preregistration.md) before the test data (2024 onwards) was scored.
+
+| Task | Measure | Fine-tuned model | Compared with | Gain (95% interval) |
+|---|---|---|---|---|
+| [Finding the recall](#finding-the-recall) from the text alone | nDCG@10 | **0.582** (bge-small, 33M parameters) | 0.509, best untuned model (Qwen3-Embedding-0.6B) | +0.073 (0.049 to 0.098) |
+| [Naming the faulty component](#component-classification) | micro F1 | **0.760** (LoRA on Qwen3-1.7B) | 0.737, fine-tuned DeBERTa-v3-base | +0.023 (0.022 to 0.025) |
+| [Extracting facts](#fact-extraction) as JSON | facts right | **71.3%** (LoRA on Qwen3-1.7B) | 40.0%, the same model untrained | +31.3 points (26.3 to 36.3) |
+
+These are the three planned comparisons. All three are significant after Holm correction (p < 0.001 each).
+
+**BMW and MINI were left out of all training,** to see how the models do on a make they have never seen. Classification does not drop (0.763), and the fine-tuned search model keeps its lead (0.590 against 0.491).
+
+A fourth part, [early warning](#early-warning) of recalls, uses complaint counts and no language model. Its alarms are right more often than luck, but the signal is weak.
 
 ### Finding the recall
 
 **Task:** given a driver's complaint, find the safety recall that covers the defect, out of 13,864 recalls.
 
-A fine-tuned 33M-parameter embedding model, combined with the age of each recall and a more forgiving vehicle match, ranks the right recall much better than a lookup by vehicle and date: nDCG@10 rises from 0.65 to 0.82 on 1,000 complaints from 2023. With the same vehicle match, the lookup alone reaches 0.67.
-
-nDCG@10 is 1.0 when the right recall is always ranked first. All scores are on 2023 validation data. **The test set (2024 onwards) has not been scored yet for this task.**
+nDCG@10 is 1.0 when the right recall is always ranked first. The complaints are those that name their recall by number, with the number masked.
 
 #### Searching all recalls by text alone
 
-524 complaints. None of their recalls were used in training.
+| Method | 2024 onwards (2,624) | BMW and MINI (1,036) |
+|---|---|---|
+| BM25 (word matching) | 0.217 | 0.208 |
+| bge-small, not tuned | 0.411 | 0.336 |
+| Qwen3-Embedding-0.6B, not tuned | 0.509 | 0.491 |
+| **bge-small, fine-tuned** (mean of 3 seeds) | **0.582** | **0.590** |
 
-| Method | nDCG@10 |
-|---|---|
-| BM25 (word matching) | 0.141 |
-| bge-small, not tuned | 0.363 |
-| Qwen3-Embedding-0.6B, not tuned | 0.426 |
-| **bge-small, fine-tuned** (3 seeds) | **0.537-0.544** |
-
-Changing the loss, the training data, the base model or the negatives gave no clear gain over the default run. With vectors cut to 128 values and stored as int8, a recall takes 128 bytes instead of 1,536, and nDCG@10 goes from 0.525 to 0.521.
+None of the recalls in the first column were used in training.
 
 #### When the vehicle is known
 
-Only recalls already issued when the complaint arrived are ranked. An exact match on make, model and year misses many of them, because owners and recalls name cars differently: complaints say `PACIFICA PLUG-IN HYBRID` where the recall says `PACIFICA`. The wider match adds similar model names and the years before and after, with a penalty.
+Only recalls already issued when the complaint arrived are ranked. Owners and recalls name cars differently: complaints say `PACIFICA PLUG-IN HYBRID` where the recall says `PACIFICA`. The vehicle match therefore also accepts similar model names and the years before and after, with a penalty.
 
-nDCG@10, by the age of the recall that the complaint cites:
-
-| Method | Vehicle match | Recall also from 2023 (524) | Recall of any age (1,000) |
+| Method | 2024 onwards: recall from the complaint's period (1,741) | 2024 onwards: recall of any age (1,000) | BMW and MINI: recall of any age (1,000) |
 |---|---|---|---|
-| Lookup: most recent recall first | exact | 0.777 | 0.646 |
-| Lookup: most recent recall first | wider | 0.879 | 0.673 |
-| Fine-tuned model alone | exact | 0.637-0.640 | 0.729-0.735 |
-| Fine-tuned model + recall age | exact | 0.799-0.800 | 0.788-0.791 |
-| Untuned model + recall age | wider | 0.894 | 0.796 |
-| **Fine-tuned model + recall age** | **wider** | **0.903-0.905** | **0.823-0.826** |
+| Lookup: most recent recall first | 0.810 | 0.673 | 0.588 |
+| Untuned bge-small + recall age | 0.848 | 0.779 | 0.649 |
+| **Fine-tuned bge-small + recall age** | **0.853** | **0.816** | **0.682** |
 
-The wider match brings the right recall into the top 10 for 96.8% of complaints instead of 85.5% (first column), and for 94% instead of 89% (second column). With the same vehicle match, the fine-tuned model + recall age beats the lookup in both columns for all three seeds (paired bootstrap, p < 0.001). The weight on recall age and the penalties were chosen on 2020-2022 complaints.
+**Fine-tuning helps most when there is only the text.** There it adds 0.171 to the same model untuned. When the vehicle is known, it adds 0.037 for recalls of any age, and nothing certain for recent recalls (+0.005, and the 95% interval includes zero). Reading the text still beats the lookup in every column.
+
+#### What was tried on validation data (2023)
+
+- Changing the loss, the training data, the base model or the negatives gave no clear gain over the default training run.
+- With vectors cut to 128 values and stored as int8, a recall takes 128 bytes instead of 1,536, and nDCG@10 goes from 0.525 to 0.521.
+- The wider vehicle match brought the right recall into the top 10 for 94% of complaints instead of 89% (recalls of any age).
 
 #### What to keep in mind
 
-- **The first column favours the lookup.** Complaint and recall come from the same year, so the right recall is always recent.
-- **The second column favours the tuned model.** 776 of its 1,000 complaints cite a recall from the training period. On the 224 that cite a 2023 recall, with the exact match, tuning adds almost nothing over the untuned model + recall age (0.828 against 0.824).
-- **Most of the gain in the first column comes from the wider match, not the model.** Three recalls of hybrid cars make up 68% of it, so other years may gain less.
-- **The complaints cite their recall by number.** The number is masked, but these owners may write differently from those who do not know about a recall.
+- **Recent recalls favour the lookup,** because the right recall is always near the top of a list sorted by date.
+- **In the column for any age, 349 of the 1,000 complaints cite a recall from the training period.** On the other 651, tuning still adds 0.029 (0.847 against 0.818).
+- **The complaints cite their recall by number.** These owners already know about a recall and may write differently from others. A hand-labelled set of queries was planned but not made.
+- **Many complaints cite the same recall.** The intervals here draw whole recalls instead of single complaints, which makes them wider.
 
 ### Component classification
 
 **Task:** name the faulty components in a complaint, out of 21 classes. A complaint can have several.
 
+All three methods learned from the same 107,379 complaints from 2015-2022. LoRA and DeBERTa are means of two seeds.
+
+| Method | Micro F1, 2024 onwards (47,430) | Macro F1 | Micro F1, BMW and MINI (16,453) | Macro F1 |
+|---|---|---|---|---|
+| TF-IDF + logistic regression | 0.698 | 0.592 | 0.704 | 0.558 |
+| DeBERTa-v3-base, fine-tuned | 0.737 | 0.653 | 0.743 | 0.627 |
+| **LoRA on Qwen3-1.7B** | **0.760** | **0.691** | **0.763** | **0.669** |
+
+**Newer complaints are not much harder.** LoRA scores 0.765 on 2024, 0.766 on 2025 and 0.751 on 2026. On the 28,231 complaints received after Qwen3 was released, which it cannot have seen, its lead over DeBERTa is as large as before (0.025 against 0.021).
+
+#### How much training data is needed?
+
 ![Micro F1 by number of training complaints: LoRA is ahead of TF-IDF at every size](docs/learning_curve.svg)
 
-A LoRA adapter on Qwen3-1.7B reaches micro F1 0.773, against 0.715 for TF-IDF with logistic regression on the same 107,379 training complaints. The gain is 0.054-0.063 (95% intervals of two seeds, paired bootstrap). With 20,000 training complaints, LoRA already beats TF-IDF trained on all of them.
+Micro F1 on 13,879 validation complaints from 2023:
 
-Scores on 13,879 complaints from 2023:
-
-| Training complaints | TF-IDF micro F1 | LoRA micro F1 | TF-IDF macro F1 | LoRA macro F1 |
-|---|---|---|---|---|
-| 1,000 | 0.563 | 0.663 | 0.317 | 0.569 |
-| 5,000 | 0.647 | 0.722 * | 0.469 | 0.634 * |
-| 20,000 | 0.692 | 0.750 | 0.563 | 0.668 |
-| **107,379** | 0.715 | **0.773** (2 seeds) | 0.621 | **0.709** |
+| Training complaints | TF-IDF | LoRA |
+|---|---|---|
+| 1,000 | 0.563 | 0.663 |
+| 5,000 | 0.647 | 0.722 * |
+| 20,000 | 0.692 | 0.750 |
+| 107,379 | 0.715 | 0.773 |
 
 \* Mean of three seeds on 3,000 of the 13,879 complaints.
 
-The largest gains are on driver-assistance systems. For one seed, F1 rises from 0.15 to 0.59 on lane departure and from 0.60 to 0.76 on collision avoidance. Speed control (0.40) and stability and traction (0.16, only 31 examples) stay weak.
+With 20,000 training complaints, LoRA already beats TF-IDF trained on all of them. The largest gains are on driver-assistance systems: for one seed, F1 rises from 0.15 to 0.59 on lane departure and from 0.60 to 0.76 on collision avoidance. Speed control (0.40) and stability and traction (0.16, only 31 examples) stay weak.
 
 #### Which LoRA setting?
 
-Each run trains on the same 5,000 complaints and changes one factor of the default. Scores are on the same 3,000 validation complaints, on one Tesla T4.
+Each run trains on the same 5,000 complaints and changes one factor of the default. Scores are micro F1 on the same 3,000 validation complaints, on one Tesla T4.
 
 | Setting | Micro F1 | Training memory | Complaints/s in training | Adapter |
 |---|---|---|---|---|
@@ -100,7 +116,7 @@ The 4B model, rank 32 and DoRA are ties with the default. Memory and speed are n
 #### What to keep in mind
 
 - **The labels are noisy.** They come from NHTSA. In a hand check of 94 random complaints that could be judged, 33% had a wrong or missing label, so part of the measured error may not be the model's.
-- **The decision threshold was tuned on the same validation complaints,** for both methods. The test set will use that fixed threshold.
+- **DeBERTa was not tuned.** It ran with usual settings, while the LoRA settings were compared on validation data. Its gap of 0.023 is clear but small, and tuning could close part of it.
 
 ### Fact extraction
 
@@ -161,11 +177,11 @@ Examples: engine complaints about the Chevrolet Silverado 1500 went from 38 to 1
 | Data pipeline: 1.1M raw rows to 200,000 complaints, split by time | Done |
 | Baselines: BM25, TF-IDF, four untuned embedding models | Done |
 | Hand labels: 300 for extraction, 200 to check label noise (one annotator, one pass) | Done |
-| Embedding fine-tuning: 9 runs, compression, combination with recall age | Done on validation |
-| LoRA adapters for Qwen3, classification: 11 trained settings and seeds, then all the data | Done on validation |
+| Embedding fine-tuning: 9 runs, compression, combination with recall age | Done on test |
+| LoRA adapters for Qwen3, classification: 11 trained settings and seeds, then all the data, against DeBERTa | Done on test |
 | LoRA adapters for Qwen3, extraction: 14B teacher, 1.7B and 0.6B students | Done on test |
 | Early warning: complaint growth against text similarity, backtest | Done on test |
-| Demo and the other final test-set scores | Planned |
+| Live demo, error analysis and report | Planned |
 
 ## Setup
 
@@ -196,6 +212,7 @@ LoRA training also needs a GPU, and `pip install -e ".[lora]"`. The settings are
 python -m qualitune.lora.train lora=default seed=13
 python -m qualitune.extract.train silver=<folder with the teacher's answers> seed=13
 python -m qualitune.eval.learning_curve     # the chart above, from the saved runs
+python -m qualitune.eval.final              # the final comparisons, from the saved runs
 ```
 
 These run on a CPU. The last one combines a trained model with recall age:

@@ -1,5 +1,6 @@
 import json
 import sys
+from datetime import date
 from pathlib import Path
 
 import numpy as np
@@ -56,23 +57,49 @@ def _write_runs(folder: Path) -> None:
         prob[::every] = 0  # misses every n-th complaint
         for split in final.SPLITS:
             final.save(name, split, rows, prob, 0.5, {}, folder)
-    for name, good in ((final.UNTUNED, 0.3), *((n, 0.7) for n in final.TUNED)):
-        pl.DataFrame({"odi_no": ids, "ndcg@10": np.linspace(0, good, 60)}).with_columns(
-            tier=pl.lit("cited"), system=pl.lit("dense")
-        ).write_parquet(folder / "runs" / f"{name}_queries.parquet")
+    scores = pl.DataFrame({"odi_no": ids, "good": np.linspace(0, 1, 60)})
+
+    def system(tier: str, name: str, best: float) -> pl.DataFrame:
+        return scores.select("odi_no", (pl.col("good") * best).alias("ndcg@10")).with_columns(
+            tier=pl.lit(tier), system=pl.lit(name)
+        )
+
+    seeds = [f"default_s{s}" for s in (13, 14, 15)]
+    for split in final.SPLITS:
+        for name in ("Qwen3-Embedding-0.6B", "bge-small-en-v1.5", *seeds):
+            df = system("cited", "dense", 0.7 if name in seeds else 0.3)
+            df.write_parquet(folder / "runs" / f"ret_{name}_{split}_queries.parquet")
+        names = [("lookup_wide", 0.3), ("base_fused_wide", 0.5)]
+        names += [(f"tuned_s{s}_fused_wide", 0.7) for s in (13, 14, 15)]
+        parts = [system(t, n, best) for t in ("same_year", "any_age") for n, best in names]
+        pl.concat(parts).write_parquet(folder / "runs" / f"fuse_{split}_queries.parquet")
+    day = [date(2024 + i % 2, 1, 1) for i in range(60)]
+    pl.DataFrame(
+        {"odi_no": ids, "received_date": day, "post_llm_release": [d.year > 2024 for d in day]}
+    ).write_parquet(folder / "complaints.parquet")
+    pl.DataFrame(
+        {"odi_no": ids, "cited_campaigns": [["A" if i < 30 else "B", "x"] for i in range(60)]}
+    ).write_parquet(folder / "complaints_full.parquet")
+    pl.DataFrame({"campaign": ["A", "B"]}).write_parquet(folder / "recalls.parquet")
     planned = [{"a": ["qwen_1_7b"], "b": ["x", "y", "z"], "p": 0.0002}]
     (folder / "extraction_test.json").write_text(json.dumps({"comparisons": planned}))
 
 
 def test_report_joins_all_runs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _write_runs(tmp_path)
-    monkeypatch.setattr("sys.argv", ["final", "--results", str(tmp_path)])
+    monkeypatch.setattr("sys.argv", ["final", "--results", str(tmp_path), "--data", str(tmp_path)])
     final.main()
     out = json.loads((tmp_path / "final.json").read_text())
     f1 = out["micro_f1"]["test"]
     assert f1["lora_full"][0] > f1["deberta"][0] > f1["tfidf"][0]
     assert len(out["planned_comparisons"]) == 3
     assert out["retrieval"]["difference"] == pytest.approx(0.2)
+    assert out["by_period"]["2024"]["n"] == out["by_period"]["after_qwen3_release"]["n"] == 30
+    search = out["recall_search"]["test, any_age, base_fused_wide"]
+    assert (search["n"], search["recalls"]) == (60, 2)
+    assert search["difference"] == pytest.approx(0.1)
+    # Only two recalls: their own means are the widest possible interval.
+    assert (search["low"], search["high"]) == pytest.approx((0.2 * 14.5 / 59, 0.2 * 44.5 / 59))
     # Two seeds are pooled: 50 + 51 hits, no wrong label.
     assert f1["lora_full"][0] == pytest.approx(2 * 101 / (101 + 120))
 

@@ -104,9 +104,74 @@ def retrieval(results: Path, metric: str = "ndcg@10") -> dict[str, Any]:
     return {"untuned": float(y.mean()), "tuned": float(x.mean()), **paired_test(y, x)}
 
 
+def by_period(data: Path, results: Path) -> dict[str, dict[str, float]]:
+    """Micro F1 on the test split by year, and before and after the release of Qwen3."""
+    dates = pl.read_parquet(
+        data / "complaints.parquet", columns=["odi_no", "received_date", "post_llm_release"]
+    )
+    rows = pl.read_parquet(results / "runs" / "final_tfidf_test_queries.parquet").sort("odi_no")
+    rows = rows.join(dates, on="odi_no", how="left", maintain_order="left")
+    year, after = rows["received_date"].dt.year().to_numpy(), rows["post_llm_release"].to_numpy()
+    parts = {str(y): year == y for y in np.unique(year)}
+    parts |= {"before_qwen3_release": ~after, "after_qwen3_release": after}
+    x = {m: read_counts(m, "test", results) for m in SEEDS}
+    return {
+        name: {"n": int(mask.sum()), **{m: f1(v[mask]) for m, v in x.items()}}
+        for name, mask in parts.items()
+    }
+
+
+def by_recall(data: Path, results: Path) -> dict[str, dict[str, Any]]:
+    """Recall search: the tuned model against its rivals, drawing whole recalls for the interval.
+
+    Many complaints cite the same recall, so drawing single complaints would look too certain.
+    """
+    known = pl.read_parquet(data / "recalls.parquet", columns=["campaign"])["campaign"].to_list()
+    cited = pl.read_parquet(
+        data / "complaints_full.parquet", columns=["odi_no", "cited_campaigns"]
+    ).explode("cited_campaigns")
+    recall_of = dict(cited.filter(pl.col("cited_campaigns").is_in(known)).iter_rows())
+
+    def compare(ours: list[pl.DataFrame], rival: pl.DataFrame) -> dict[str, Any]:
+        ids = rival["odi_no"].to_list()
+        if any(o["odi_no"].to_list() != ids for o in ours):
+            raise ValueError("the runs cover other queries")
+        mine = np.mean([o["ndcg@10"].to_numpy() for o in ours], axis=0)
+        diff = mine - rival["ndcg@10"].to_numpy()
+        _, group = np.unique([recall_of[i] for i in ids], return_inverse=True)
+        total, size = np.bincount(group, diff), np.bincount(group)
+        draw = np.random.default_rng(0).integers(0, len(size), (3000, len(size)))
+        low, high = np.quantile(total[draw].sum(1) / size[draw].sum(1), [0.025, 0.975])
+        return {
+            "n": len(ids), "recalls": len(size), "tuned": float(mine.mean()),
+            "rival": float(mine.mean() - diff.mean()), "difference": float(diff.mean()),
+            "low": float(low), "high": float(high),
+        }  # fmt: skip
+
+    out = {}
+    for split in SPLITS:
+
+        def read(run: str, tier: str, system: str, split: str = split) -> pl.DataFrame:
+            df = pl.read_parquet(results / "runs" / f"{run}_{split}_queries.parquet")
+            rows = df.filter((pl.col("tier") == tier) & (pl.col("system") == system))
+            return rows.sort("odi_no")
+
+        tuned = [read(f"ret_default_s{s}", "cited", "dense") for s in (13, 14, 15)]
+        for rival in ("Qwen3-Embedding-0.6B", "bge-small-en-v1.5"):
+            out[f"{split}, text only, {rival}"] = compare(
+                tuned, read(f"ret_{rival}", "cited", "dense")
+            )
+        for part in ("same_year", "any_age"):
+            tuned = [read("fuse", part, f"tuned_s{s}_fused_wide") for s in (13, 14, 15)]
+            for rival in ("lookup_wide", "base_fused_wide"):
+                out[f"{split}, {part}, {rival}"] = compare(tuned, read("fuse", part, rival))
+    return out
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--results", type=Path, default=Path("results"))
+    p.add_argument("--data", type=Path, default=Path("data/processed"))
     args = p.parse_args()
     out: dict[str, Any] = {"micro_f1": {}, "gains": {}}
     for split in SPLITS:
@@ -126,6 +191,8 @@ def main() -> None:
             "trained extraction against untrained": extraction["p"],
         }
     )
+    out["by_period"] = by_period(args.data, args.results)
+    out["recall_search"] = by_recall(args.data, args.results)
     text = json.dumps(out, indent=2)
     print(text)
     (args.results / "final.json").write_text(text + "\n")

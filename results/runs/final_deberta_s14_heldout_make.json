@@ -1,0 +1,54 @@
+{
+  "name": "final_deberta_s14_heldout_make",
+  "git": "26bfc8defd642f7e0f4af00d49052ec2f142a290",
+  "data": {
+    "complaints": "ecbe9daaa8a113a0557dd8e4dccc82cc3af78adf282f0c0060f7c34fde1da1fd",
+    "recalls": "ccdef139887d1d2db7d14df0674e0d86bff64cc3cd89c1b74675dbc4eba62e0a",
+    "pairs": "0be631ec093750298fa599522bb131424f5ef440835b5288036691673df0b89c"
+  },
+  "config": {
+    "model": "microsoft/deberta-v3-base",
+    "seed": 14,
+    "learning_rate": 2e-05,
+    "epochs": 2,
+    "warmup": 0.05,
+    "batch_size": 16,
+    "micro_batch": 16,
+    "max_text_tokens": 384,
+    "split": "heldout_make"
+  },
+  "metrics": {
+    "n_eval": 16453,
+    "threshold": 0.375,
+    "micro_f1": 0.7421338640785383,
+    "micro_f1_ci": [
+      0.7372307131315627,
+      0.7464272708548427
+    ],
+    "macro_f1": 0.6206072332845167,
+    "ece_predicted_labels": 0.04386498266732118,
+    "per_class_f1": {
+      "air_bags": 0.9246,
+      "back_over_prevention": 0.2679,
+      "brakes": 0.7486,
+      "collision_avoidance": 0.5748,
+      "electrical": 0.6603,
+      "engine": 0.8159,
+      "exterior_lighting": 0.8228,
+      "fuel_propulsion": 0.7172,
+      "lane_departure": 0.2837,
+      "latches_locks": 0.6515,
+      "power_train": 0.6672,
+      "seat_belts": 0.6838,
+      "seats": 0.5653,
+      "speed_control": 0.4737,
+      "stability_traction": 0.1765,
+      "steering": 0.8595,
+      "structure": 0.5592,
+      "suspension": 0.6108,
+      "tires": 0.765,
+      "visibility": 0.6399,
+      "wheels": 0.5643
+    }
+  }
+}
