@@ -168,6 +168,34 @@ def by_recall(data: Path, results: Path) -> dict[str, dict[str, Any]]:
     return out
 
 
+def by_car_named(data: Path, results: Path) -> dict[str, dict[str, float]]:
+    """Text-only recall search on test, by whether the text holds the make or model name."""
+    cars = pl.read_parquet(
+        data / "complaints_full.parquet", columns=["odi_no", "make", "model", "text"]
+    )
+
+    def scores(run: str) -> pl.DataFrame:
+        df = pl.read_parquet(results / "runs" / f"ret_{run}_test_queries.parquet")
+        rows = df.filter((pl.col("tier") == "cited") & (pl.col("system") == "dense"))
+        return rows.select("odi_no", pl.col("ndcg@10").alias(run))
+
+    seeds = [f"default_s{s}" for s in (13, 14, 15)]
+    table = scores("bge-small-en-v1.5")
+    for other in (*map(scores, seeds), cars):
+        table = table.join(other, on="odi_no", validate="1:1")
+    named = [
+        any(name.split()[0].lower() in text.lower() for name in names if name)
+        for text, *names in table.select("text", "make", "model").rows()
+    ]
+    out = {}
+    for label, part in (("named", table.filter(named)), ("not_named", table.remove(named))):
+        means = part.select(
+            tuned=pl.mean_horizontal(seeds).mean(), untuned=pl.col("bge-small-en-v1.5").mean()
+        )
+        out[label] = {"n": part.height, **means.to_dicts()[0]}
+    return out
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--results", type=Path, default=Path("results"))
@@ -193,6 +221,7 @@ def main() -> None:
     )
     out["by_period"] = by_period(args.data, args.results)
     out["recall_search"] = by_recall(args.data, args.results)
+    out["recall_search_by_car_named"] = by_car_named(args.data, args.results)
     text = json.dumps(out, indent=2)
     print(text)
     (args.results / "final.json").write_text(text + "\n")

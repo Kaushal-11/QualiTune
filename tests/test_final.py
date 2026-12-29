@@ -78,7 +78,13 @@ def _write_runs(folder: Path) -> None:
         {"odi_no": ids, "received_date": day, "post_llm_release": [d.year > 2024 for d in day]}
     ).write_parquet(folder / "complaints.parquet")
     pl.DataFrame(
-        {"odi_no": ids, "cited_campaigns": [["A" if i < 30 else "B", "x"] for i in range(60)]}
+        {
+            "odi_no": ids,
+            "cited_campaigns": [["A" if i < 30 else "B", "x"] for i in range(60)],
+            "make": "FORD",
+            "model": "F-150",
+            "text": ["My Ford stalls" if i < 20 else "It stalls" for i in range(60)],
+        }
     ).write_parquet(folder / "complaints_full.parquet")
     pl.DataFrame({"campaign": ["A", "B"]}).write_parquet(folder / "recalls.parquet")
     planned = [{"a": ["qwen_1_7b"], "b": ["x", "y", "z"], "p": 0.0002}]
@@ -100,6 +106,9 @@ def test_report_joins_all_runs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     assert search["difference"] == pytest.approx(0.1)
     # Only two recalls: their own means are the widest possible interval.
     assert (search["low"], search["high"]) == pytest.approx((0.2 * 14.5 / 59, 0.2 * 44.5 / 59))
+    named = out["recall_search_by_car_named"]
+    assert (named["named"]["n"], named["not_named"]["n"]) == (20, 40)
+    assert named["named"]["tuned"] == pytest.approx(0.7 * 9.5 / 59)
     # Two seeds are pooled: 50 + 51 hits, no wrong label.
     assert f1["lora_full"][0] == pytest.approx(2 * 101 / (101 + 120))
 

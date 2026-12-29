@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QualiTune recall search</title>
+<meta name="description" content="Describe a car problem and find the safety recalls that fit it. The model runs in your browser.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <p class="brand">QualiTune</p>
+  <h1>Which recall fits this car problem?</h1>
+  <p class="lead">Describe the problem as an owner would, and name the car. A small fine-tuned language model searches <span id="count">13,864</span> US safety recalls. It runs inside your browser, so your text stays on your device.</p>
+</header>
+<main>
+  <form id="form">
+    <label for="text">The problem</label>
+    <textarea id="text" rows="4" maxlength="4000" required placeholder="My 2020 Ford Escape… What happens, when, and at what speed?"></textarea>
+    <div class="examples" id="examples"><span>Try an example:</span></div>
+    <fieldset>
+      <legend>The car <span>(optional, makes the search more exact)</span></legend>
+      <div><label for="make">Make</label><select id="make"><option value="">Any make</option></select></div>
+      <div><label for="model">Model</label><select id="model" disabled><option value="">Choose a make first</option></select></div>
+      <div><label for="year">Year</label><select id="year" disabled><option value="">Any year</option></select></div>
+    </fieldset>
+    <div class="actions">
+      <button id="go" disabled>Find recalls</button>
+      <label class="check"><input type="checkbox" id="compare"> Compare with the model before fine-tuning</label>
+    </div>
+    <p id="status" role="status">Loading the page…</p>
+    <progress id="bar" max="1" hidden></progress>
+  </form>
+  <section id="results" aria-label="Results"></section>
+</main>
+<footer>
+  <h2>How good is it?</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Search by text alone, complaints from 2024 onwards</th><th>nDCG@10</th></tr></thead>
+    <tbody>
+      <tr><td>Word matching (BM25)</td><td>0.217</td></tr>
+      <tr><td>bge-small before fine-tuning</td><td>0.411</td></tr>
+      <tr><td>Qwen3-Embedding-0.6B, not tuned</td><td>0.509</td></tr>
+      <tr><td><strong>bge-small, fine-tuned (this demo)</strong></td><td><strong>0.582</strong></td></tr>
+    </tbody>
+  </table></div>
+  <p>1.0 would mean that the right recall is always first. The scores are from the full-size models, as a mean of three training runs. This page uses one of them, compressed to 8 bits.</p>
+  <p><strong>It works much better when the car is known.</strong> Most owners name their car in the text. For the 170 test complaints that do not, the score is only 0.116, about as low as before fine-tuning (0.096).</p>
+  <p>With a car chosen, the ranking also counts how recent a recall is and how exactly it matches the car. <a href="https://github.com/Kaushal-11/QualiTune">Code, all results and limits on GitHub</a></p>
+  <p>This is a research demo, not an official recall check. The model always returns the closest recalls, even when none fits. The recalls run up to <span id="newest">the data snapshot</span>. To check your own car, enter its VIN at <a href="https://www.nhtsa.gov/recalls">nhtsa.gov/recalls</a>.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

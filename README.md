@@ -60,6 +60,7 @@ Only recalls already issued when the complaint arrived are ranked. Owners and re
 - **Recent recalls favour the lookup,** because the right recall is always near the top of a list sorted by date.
 - **In the column for any age, 349 of the 1,000 complaints cite a recall from the training period.** On the other 651, tuning still adds 0.029 (0.847 against 0.818).
 - **The complaints cite their recall by number.** These owners already know about a recall and may write differently from others. A hand-labelled set of queries was planned but not made.
+- **Search by text alone needs the name of the car in the text.** Most owners write it. For the 170 test complaints without it, the fine-tuned model reaches only 0.116, against 0.096 untuned. With it, the scores are 0.614 and 0.433. This split was made after the test.
 - **Many complaints cite the same recall.** The intervals here draw whole recalls instead of single complaints, which makes them wider.
 
 ### Component classification
@@ -170,6 +171,16 @@ Examples: engine complaints about the Chevrolet Silverado 1500 went from 38 to 1
 - **Some warnings are very late.** Three of the 17 came 5 to 11 days before the recall. News reports and investigations can also set off complaints.
 - **A recall for the same component may concern another fault.** The comparison with luck allows for this.
 
+## Demo
+
+**[Try it live on Hugging Face](https://huggingface.co/spaces/Kaushalb11/qualitune)**: a web page ([demo/](demo)) that searches the recalls with the fine-tuned model, next to the untuned one if you like. The model runs inside the browser, so the page needs no server and the typed text stays on the device. With 8-bit weights the model file has 38 MB instead of 133 MB, and nDCG@10 on validation is 0.539 against 0.541 at full size.
+
+```bash
+pip install -e ".[embed,demo]"
+python -m qualitune.demo.build --model <folder of the fine-tuned model>
+python -m http.server 8000 --directory outputs/demo
+```
+
 ## Status
 
 | Part | State |
@@ -181,7 +192,8 @@ Examples: engine complaints about the Chevrolet Silverado 1500 went from 38 to 1
 | LoRA adapters for Qwen3, classification: 11 trained settings and seeds, then all the data, against DeBERTa | Done on test |
 | LoRA adapters for Qwen3, extraction: 14B teacher, 1.7B and 0.6B students | Done on test |
 | Early warning: complaint growth against text similarity, backtest | Done on test |
-| Live demo, error analysis and report | Planned |
+| [Demo page](https://huggingface.co/spaces/Kaushalb11/qualitune) that runs the search model in the browser | Live |
+| Error analysis and report | Planned |
 
 ## Setup
 

@@ -14,6 +14,7 @@ baselines = ["scikit-learn", "cleanlab", "bm25s"]
 label = ["gradio"]
 embed = ["sentence-transformers[train]>=6"]
 lora = ["peft>=0.22", "transformers>=5", "accelerate", "bitsandbytes; sys_platform == 'linux'", "sentencepiece", "protobuf"]
+demo = ["onnx", "onnxscript", "onnxruntime"]
 dev = ["pytest", "pytest-xdist", "ruff", "mypy", "types-PyYAML", "types-requests"]
 
 [tool.setuptools.packages.find]
@@ -39,6 +40,6 @@ testpaths = ["tests"]
 addopts = "-q"
 
 [[tool.mypy.overrides]]
-module = ["sklearn.*", "joblib.*", "cleanlab.*", "bm25s.*", "gradio.*", "torch.*", "datasets.*", "sentence_transformers.*", "transformers.*", "peft.*"]
+module = ["sklearn.*", "joblib.*", "cleanlab.*", "bm25s.*", "gradio.*", "torch.*", "datasets.*", "sentence_transformers.*", "transformers.*", "peft.*", "onnxruntime.*", "onnx.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
