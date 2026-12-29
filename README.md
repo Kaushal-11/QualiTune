@@ -171,6 +171,14 @@ Examples: engine complaints about the Chevrolet Silverado 1500 went from 38 to 1
 - **Some warnings are very late.** Three of the 17 came 5 to 11 days before the recall. News reports and investigations can also set off complaints.
 - **A recall for the same component may concern another fault.** The comparison with luck allows for this.
 
+## Where the models fail
+
+The [error analysis](docs/error_analysis.md) counts the errors on all test data and reads random samples of them.
+
+- **Search:** when the right recall is not in the top 10, the complaint often does not hold the answer. In 25 of 40 cases that were read, it describes no fault, or cites a recall for another fault or car.
+- **Classification:** DeBERTa is also wrong on 90% of the complaints that LoRA gets wrong. In 13 of 40 complete misses that were read, the official label does not fit the text.
+- **Extraction:** the model falls back to common answers such as "loss of function", and misses safety risks that the owner does not spell out. Most of these errors come from its teacher.
+
 ## Demo
 
 **[Try it live on Hugging Face](https://huggingface.co/spaces/Kaushalb11/qualitune)**: a web page ([demo/](demo)) that searches the recalls with the fine-tuned model, next to the untuned one if you like. The model runs inside the browser, so the page needs no server and the typed text stays on the device. With 8-bit weights the model file has 38 MB instead of 133 MB, and nDCG@10 on validation is 0.539 against 0.541 at full size.
@@ -193,7 +201,8 @@ python -m http.server 8000 --directory outputs/demo
 | LoRA adapters for Qwen3, extraction: 14B teacher, 1.7B and 0.6B students | Done on test |
 | Early warning: complaint growth against text similarity, backtest | Done on test |
 | [Demo page](https://huggingface.co/spaces/Kaushalb11/qualitune) that runs the search model in the browser | Live |
-| Error analysis and report | Planned |
+| [Error analysis](docs/error_analysis.md) | Done |
+| Report | Planned |
 
 ## Setup
 

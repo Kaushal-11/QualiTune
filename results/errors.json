@@ -1,0 +1,218 @@
+{
+  "search": {
+    "n": 2624,
+    "rank": {
+      "1": 0.3700457317073171,
+      "2-5": 0.3323170731707317,
+      "6-10": 0.09108231707317073,
+      "not in the top 10": 0.20655487804878048
+    },
+    "agreement_with_saved_run": 0.9919969512195121,
+    "rank_when_missed": {
+      "20": 0.3247232472324723,
+      "50": 0.5756457564575646,
+      "100": 0.6937269372693727,
+      "1000": 0.8892988929889298
+    },
+    "groups": {
+      "cited recall covers the car": {
+        "n": 1279,
+        "ndcg@10": 0.592920287312866,
+        "not in the top 10": 0.2040656763096169
+      },
+      "cited recall covers the car, owner waits for parts": {
+        "n": 927,
+        "ndcg@10": 0.6012963591043657,
+        "not in the top 10": 0.16396979503775622
+      },
+      "cited recall lists other cars or years": {
+        "n": 418,
+        "ndcg@10": 0.4901014354969039,
+        "not in the top 10": 0.30861244019138756
+      }
+    },
+    "first result, right recall at rank 2-10": {
+      "same car, same component": 579,
+      "same car, other component": 289,
+      "same make, same component": 131,
+      "same make, other component": 79,
+      "other make": 29
+    },
+    "first result, right recall not in the top 10": {
+      "same car, same component": 89,
+      "same car, other component": 168,
+      "same make, same component": 56,
+      "same make, other component": 80,
+      "other make": 149
+    }
+  },
+  "classification": {
+    "missing_labels": 17311,
+    "extra_labels": 13501,
+    "not_fully_right": 0.40811722538477757,
+    "deberta_wrong_when_lora_is": 0.8973497959394534,
+    "groups": {
+      "all": {
+        "n": 47430,
+        "micro_f1": 0.7605235341665112,
+        "nothing_right": 0.08882563778199452
+      },
+      "one component": {
+        "n": 33312,
+        "micro_f1": 0.8340660407450039,
+        "nothing_right": 0.09729226705091258
+      },
+      "two components": {
+        "n": 9429,
+        "micro_f1": 0.6988173222278211,
+        "nothing_right": 0.07476932866687878
+      },
+      "three or more components": {
+        "n": 4689,
+        "micro_f1": 0.6193689745836986,
+        "nothing_right": 0.05694177863083813
+      },
+      "phone hotline": {
+        "n": 10463,
+        "micro_f1": 0.8245704946785187,
+        "nothing_right": 0.08611296951161235
+      },
+      "web form and others": {
+        "n": 36967,
+        "micro_f1": 0.7450109580312232,
+        "nothing_right": 0.08959342115941245
+      },
+      "waits for recall parts": {
+        "n": 2763,
+        "micro_f1": 0.7384248920649099,
+        "nothing_right": 0.16250452406804197
+      },
+      "does not wait for recall parts": {
+        "n": 44667,
+        "micro_f1": 0.7617407562301656,
+        "nothing_right": 0.08426802785053843
+      }
+    }
+  },
+  "extraction": {
+    "component": {
+      "wrong": 72.33333333333333,
+      "all_seeds_give_the_same_wrong_answer": 45,
+      "of_these_the_teacher_gives_the_same": 24
+    },
+    "failure_mode": {
+      "wrong": 67.66666666666667,
+      "all_seeds_give_the_same_wrong_answer": 51,
+      "of_these_the_teacher_gives_the_same": 39,
+      "most_frequent": {
+        "degraded_performance -> loss_of_function": 11.333333333333334,
+        "unintended_activation -> loss_of_function": 10.666666666666666,
+        "leak -> loss_of_function": 4.666666666666667,
+        "noise_vibration -> loss_of_function": 4.333333333333333,
+        "unintended_activation -> degraded_performance": 4.0
+      },
+      "hand_labels": {
+        "loss_of_function": {
+          "share": 0.37,
+          "found": 0.9009009009009009,
+          "share_in_training": 0.5210559396605908
+        },
+        "unintended_activation": {
+          "share": 0.15,
+          "found": 0.43333333333333335,
+          "share_in_training": 0.05279698302954117
+        },
+        "degraded_performance": {
+          "share": 0.105,
+          "found": 0.4285714285714286,
+          "share_in_training": 0.06180599203855018
+        },
+        "not_stated": {
+          "share": 0.075,
+          "found": 0.5555555555555556,
+          "share_in_training": 0.032893358474753824
+        },
+        "fracture_detachment": {
+          "share": 0.07,
+          "found": 0.6190476190476191,
+          "share_in_training": 0.07772889168238005
+        },
+        "leak": {
+          "share": 0.07,
+          "found": 0.5,
+          "share_in_training": 0.05719673161533627
+        },
+        "noise_vibration": {
+          "share": 0.065,
+          "found": 0.6666666666666666,
+          "share_in_training": 0.05573014875340457
+        },
+        "warning_or_display": {
+          "share": 0.05,
+          "found": 0.6,
+          "share_in_training": 0.05405405405405406
+        }
+      }
+    },
+    "operating_condition": {
+      "wrong": 55.0,
+      "all_seeds_give_the_same_wrong_answer": 40,
+      "of_these_the_teacher_gives_the_same": 25,
+      "most_frequent": {
+        "other -> highway": 7.0,
+        "other -> not_stated": 7.0,
+        "parked -> not_stated": 6.0,
+        "accelerating -> highway": 4.0,
+        "accelerating -> other": 4.0
+      },
+      "hand_labels": {
+        "not_stated": {
+          "share": 0.335,
+          "found": 0.9104477611940299,
+          "share_in_training": 0.3679027865074377
+        },
+        "other": {
+          "share": 0.235,
+          "found": 0.673758865248227,
+          "share_in_training": 0.1655143515608632
+        },
+        "highway": {
+          "share": 0.15,
+          "found": 0.9888888888888889,
+          "share_in_training": 0.2233396186884559
+        },
+        "parked": {
+          "share": 0.06,
+          "found": 0.4444444444444444,
+          "share_in_training": 0.06599622878692646
+        },
+        "low_speed": {
+          "share": 0.055,
+          "found": 0.3636363636363636,
+          "share_in_training": 0.07584328514561073
+        }
+      }
+    },
+    "safety_relevant": {
+      "wrong": 34.333333333333336,
+      "all_seeds_give_the_same_wrong_answer": 28,
+      "of_these_the_teacher_gives_the_same": 25,
+      "most_frequent": {
+        "yes -> no": 28.666666666666668,
+        "no -> yes": 5.666666666666667
+      },
+      "hand_labels": {
+        "yes": {
+          "share": 0.83,
+          "found": 0.8273092369477912,
+          "share_in_training": 0.6962078357427195
+        },
+        "no": {
+          "share": 0.17,
+          "found": 0.8333333333333334,
+          "share_in_training": 0.30379216425728056
+        }
+      }
+    }
+  }
+}

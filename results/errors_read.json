@@ -1,0 +1,126 @@
+{
+  "note": "Random samples, read once with the help of an AI assistant after the test. Complaint numbers (ODI) are public.",
+  "search": {
+    "sample": "40 of the 542 test complaints whose recall is not in the top 10 (text only, seed 13)",
+    "complaints": {
+      "the text describes no fault": [
+        "11738318",
+        "11710696",
+        "11714213",
+        "11782171",
+        "11653564",
+        "11760789",
+        "11772427",
+        "11730417",
+        "11749844",
+        "11720275",
+        "11742976"
+      ],
+      "the cited recall is about another fault or another car": [
+        "11735349",
+        "11733498",
+        "11583780",
+        "11710540",
+        "11765754",
+        "11774018",
+        "11639641",
+        "11630231",
+        "11728831",
+        "11673950",
+        "11663873",
+        "11587945",
+        "11786096",
+        "11730183"
+      ],
+      "the fault is described, but not the car": [
+        "11693245",
+        "11655158",
+        "11742349",
+        "11621437",
+        "11774144",
+        "11730292",
+        "11781316",
+        "11747988"
+      ],
+      "a very similar recall comes first": [
+        "11657199",
+        "11760353",
+        "11768548",
+        "11686209"
+      ],
+      "fault and car are given, the model misses the recall": [
+        "11691090",
+        "11699743",
+        "11752787"
+      ]
+    }
+  },
+  "classification": {
+    "sample": "40 of the 3,163 test complaints where both seeds of LoRA and of DeBERTa name no right component",
+    "complaints": {
+      "the text does not name the faulty part": [
+        "11637023",
+        "11584525",
+        "11578833",
+        "11707523",
+        "11572968",
+        "11622818",
+        "11759972"
+      ],
+      "the vehicle stalls or loses power, and several components fit": [
+        "11646021",
+        "11565381",
+        "11754888",
+        "11630450",
+        "11580895",
+        "11656953",
+        "11588537",
+        "11657376",
+        "11593476",
+        "11653632",
+        "11610791"
+      ],
+      "the official label does not fit the text": [
+        "11651485",
+        "11680515",
+        "11566804",
+        "11578842",
+        "11586696",
+        "11638395",
+        "11666260",
+        "11651279",
+        "11769065",
+        "11645100",
+        "11761991",
+        "11601156",
+        "11727125"
+      ],
+      "the official label fits, the model is wrong": [
+        "11757295",
+        "11634848",
+        "11627446",
+        "11592306",
+        "11571655",
+        "11626878",
+        "11712295",
+        "11685996",
+        "11606006"
+      ]
+    }
+  },
+  "extraction": {
+    "sample": "74 wrong facts in 50 of the 123 test complaints where all three seeds give the same wrong answer",
+    "wrong_facts": {
+      "falls back to the most common failure mode": 15,
+      "hazard not recognised, because the owner does not spell it out": 12,
+      "several parts are faulty, one missing or one too many": 9,
+      "the answer of the model can also be defended": 9,
+      "driving situation only hinted at": 8,
+      "wrong moment or speed, mostly highway": 6,
+      "names the affected part, not the cause": 5,
+      "wrong part": 5,
+      "text misread": 3,
+      "waits for recall parts, named part not given": 2
+    }
+  }
+}
