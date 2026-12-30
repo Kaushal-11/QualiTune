@@ -66,10 +66,12 @@ from qualitune.lora import prompt, train
 BASE, REPO = "Qwen/Qwen3-1.7B", "Kaushalb11/qualitune-lora"
 complaints = ["The transmission jerks between 2nd and 3rd gear when the car is cold."]
 
+
 def load(folder):
     path = snapshot_download(REPO, allow_patterns=f"{folder}/*")
     base = AutoModelForCausalLM.from_pretrained(BASE, dtype=torch.float16).to("cuda")
     return PeftModel.from_pretrained(base, f"{path}/{folder}").eval()
+
 
 tokenizer = AutoTokenizer.from_pretrained(BASE)
 model = load("models/lora_full_s13/adapter")
