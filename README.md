@@ -254,3 +254,12 @@ Each run writes a JSON file to `results/`, with the code version and data hash. 
 - [Data card](docs/datacard.md)
 - [Labelling guide](docs/labelling_guide.md)
 - [Decisions fixed before testing](docs/preregistration.md)
+
+## Models
+
+- [Search models](https://huggingface.co/Kaushalb11/qualitune-embeddings) (fine-tuned bge)
+- [LoRA adapters](https://huggingface.co/Kaushalb11/qualitune-lora) for Qwen3
+
+## License
+
+The code is under the [MIT license](LICENSE). The models have their own licenses, given in their model cards.
