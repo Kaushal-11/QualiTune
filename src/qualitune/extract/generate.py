@@ -123,7 +123,7 @@ def answer(
 
     write(done, "w")
     todo = complaints.filter(~pl.col("odi_no").is_in(list(done)))
-    start = time.time()
+    start = time.perf_counter()
     for at in range(0, todo.height, chunk):
         part = todo[at : at + chunk]
         rows = schema.encode(tokenizer, part["text"].to_list(), max_text_tokens, short)
@@ -132,7 +132,7 @@ def answer(
         write(new, "a")
         done |= new
         print(f"{path.stem}: {len(done)}/{complaints.height} saved", flush=True)
-    seconds = time.time() - start
+    seconds = time.perf_counter() - start
     gpus = range(torch.cuda.device_count())
     summary = {
         **info, "git": git_hash(), "max_text_tokens": max_text_tokens, "gpus": len(gpus),

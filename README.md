@@ -6,7 +6,7 @@ QualiTune works on public NHTSA owner complaints and safety recalls. It covers c
 
 ## Results
 
-All scores in this table are final: the models and the comparisons were [fixed](docs/preregistration.md) before the test data (2024 onwards) was scored.
+The [report](docs/report.md) tells the whole story in a few pages. All scores in this table are final: the models and the comparisons were [fixed](docs/preregistration.md) before the test data (2024 onwards) was scored.
 
 | Task | Measure | Fine-tuned model | Compared with | Gain (95% interval) |
 |---|---|---|---|---|
@@ -117,6 +117,7 @@ The 4B model, rank 32 and DoRA are ties with the default. Memory and speed are n
 #### What to keep in mind
 
 - **The labels are noisy.** They come from NHTSA. In a hand check of 94 random complaints that could be judged, 33% had a wrong or missing label, so part of the measured error may not be the model's.
+- **A random split would have looked better.** TF-IDF scores 0.727 with one, against 0.698 here. On the same recent complaints, training on a random draw of all years adds 0.027 (0.024 to 0.031).
 - **DeBERTa was not tuned.** It ran with usual settings, while the LoRA settings were compared on validation data. Its gap of 0.023 is clear but small, and tuning could close part of it.
 
 ### Fact extraction
@@ -202,7 +203,7 @@ python -m http.server 8000 --directory outputs/demo
 | Early warning: complaint growth against text similarity, backtest | Done on test |
 | [Demo page](https://huggingface.co/spaces/Kaushalb11/qualitune) that runs the search model in the browser | Live |
 | [Error analysis](docs/error_analysis.md) | Done |
-| Report | Planned |
+| [Report](docs/report.md) | Done |
 
 ## Setup
 
@@ -248,6 +249,8 @@ Each run writes a JSON file to `results/`, with the code version and data hash. 
 
 ## Documents
 
+- [Report](docs/report.md)
+- [Error analysis](docs/error_analysis.md)
 - [Data card](docs/datacard.md)
 - [Labelling guide](docs/labelling_guide.md)
 - [Decisions fixed before testing](docs/preregistration.md)

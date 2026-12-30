@@ -1,0 +1,37 @@
+{
+  "name": "random_split",
+  "git": "e9c2e8e2287550df654b561d6243b75de37dbb47-dirty",
+  "data": {
+    "complaints": "ecbe9daaa8a113a0557dd8e4dccc82cc3af78adf282f0c0060f7c34fde1da1fd",
+    "recalls": "ccdef139887d1d2db7d14df0674e0d86bff64cc3cd89c1b74675dbc4eba62e0a",
+    "pairs": "0be631ec093750298fa599522bb131424f5ef440835b5288036691673df0b89c"
+  },
+  "config": {
+    "model": "tfidf+logreg"
+  },
+  "metrics": {
+    "by_time": {
+      "n_train": 107379,
+      "n_test": 47430,
+      "threshold": 0.275,
+      "micro_f1": 0.698445351758794,
+      "macro_f1": 0.5924080909413131
+    },
+    "at_random": {
+      "n_train": 108289,
+      "n_test": 46753,
+      "threshold": 0.325,
+      "micro_f1": 0.726606534243297,
+      "macro_f1": 0.6448676488927557
+    },
+    "same_complaints": {
+      "n": 13105,
+      "at_random - by_time": {
+        "difference": 0.027402062448719455,
+        "low": 0.023956983944772886,
+        "high": 0.030799797406570066,
+        "p": 0.0005
+      }
+    }
+  }
+}
